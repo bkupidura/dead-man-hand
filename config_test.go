@@ -869,7 +869,7 @@ func TestGetExecConfig(t *testing.T) {
 				require.Nil(t, err)
 				return k
 			},
-			expectedConfig: execute.ExecConfig{},
+			expectedConfig: execute.ExecConfig{MaxTimeout: 300},
 		},
 		{
 			koanfFunc: func() *koanf.Koanf {
