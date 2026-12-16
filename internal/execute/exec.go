@@ -23,6 +23,12 @@ const (
 	maxExecOutputBytes           = 1 << 20 // 1 MiB
 )
 
+var (
+	// execWaitDelay bounds waiting for output pipes held open by orphaned children after the process
+	// exits or is killed, so a backgrounded child can't block the dispatcher.
+	execWaitDelay = 5 * time.Second
+)
+
 // ExecConfig configures which absolute paths (or directory prefixes, ending in "/") the exec
 // plugin may run. An empty AllowedPaths with a non-empty DeniedPaths allows everything except
 // what's denied; a non-empty AllowedPaths restricts to just that list, minus DeniedPaths
@@ -89,6 +95,7 @@ func (d *ExecuteExec) Run() error {
 
 	cmd := exec.CommandContext(ctx, d.Path, d.Args...)
 	cmd.Dir = os.TempDir()
+	cmd.WaitDelay = execWaitDelay
 
 	if d.InheritEnv {
 		cmd.Env = os.Environ()
@@ -109,8 +116,9 @@ func (d *ExecuteExec) Run() error {
 		return fmt.Errorf("exec %s timed out after %ds", d.Path, d.Timeout)
 	}
 
+	// ErrWaitDelay means the process exited 0 but its children kept the output open, so exit code decides.
 	var exitErr *exec.ExitError
-	if runErr != nil && !errors.As(runErr, &exitErr) {
+	if runErr != nil && !errors.As(runErr, &exitErr) && !errors.Is(runErr, exec.ErrWaitDelay) {
 		return fmt.Errorf("unable to run %s: %w", d.Path, runErr)
 	}
 

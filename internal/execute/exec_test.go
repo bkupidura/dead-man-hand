@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"testing"
+	"time"
 
 	"dmh/internal/state"
 
@@ -80,10 +81,34 @@ func TestExecuteExecRun(t *testing.T) {
 				}
 			},
 		},
+		{
+			inputPlugin: func() *ExecuteExec {
+				return &ExecuteExec{Path: "/bin/sh", Args: []string{"-c", "sleep 30 & sleep 30"}, Timeout: 1, ExitCode: []int{0}}
+			},
+			expectedError: "exec /bin/sh timed out after 1s",
+		},
+		{
+			inputPlugin: func() *ExecuteExec {
+				return &ExecuteExec{Path: "/bin/sh", Args: []string{"-c", "sleep 30 &"}, Timeout: 5, ExitCode: []int{0}}
+			},
+		},
+		{
+			inputPlugin: func() *ExecuteExec {
+				return &ExecuteExec{Path: "/bin/sh", Args: []string{"-c", "sleep 30 & exit 1"}, Timeout: 5, ExitCode: []int{0}}
+			},
+			expectedError: "exec /bin/sh exited with unexpected code 1",
+		},
 	}
+	execWaitDelay = 100 * time.Millisecond
+	defer func() {
+		execWaitDelay = 5 * time.Second
+	}()
+
 	for _, test := range tests {
 		plugin := test.inputPlugin()
+		start := time.Now()
 		err := plugin.Run()
+		require.Less(t, time.Since(start), time.Duration(plugin.Timeout)*time.Second+time.Second)
 		if test.expectedError == "" {
 			require.Nil(t, err)
 		} else {
