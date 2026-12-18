@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"dmh/internal/state"
@@ -23,6 +24,7 @@ func TestJsonPostRun(t *testing.T) {
 		{
 			inputPlugin: func(string) *ExecuteJSONPost {
 				return &ExecuteJSONPost{
+					URL:  "http://non-existing/path?token=secret",
 					Data: map[string]any{"test": "test"},
 				}
 			},
@@ -43,7 +45,7 @@ func TestJsonPostRun(t *testing.T) {
 		{
 			inputPlugin: func(string) *ExecuteJSONPost {
 				return &ExecuteJSONPost{
-					URL:  "http://non-existing",
+					URL:  "http://non-existing/path?token=secret",
 					Data: map[string]any{"test": "test"},
 				}
 			},
@@ -136,9 +138,30 @@ func TestJsonPostRun(t *testing.T) {
 		err := plugin.Run()
 		if test.expectedError {
 			require.NotNil(t, err)
+			require.NotContains(t, err.Error(), plugin.URL)
 		} else {
 			require.Nil(t, err)
 		}
+	}
+}
+
+func TestWithoutURL(t *testing.T) {
+	tests := []struct {
+		inputError    error
+		expectedError error
+	}{
+		{
+			inputError:    &url.Error{Op: "Post", URL: "http://test/path?token=secret", Err: fmt.Errorf("connection refused")},
+			expectedError: fmt.Errorf("connection refused"),
+		},
+		{
+			inputError:    fmt.Errorf("plain error"),
+			expectedError: fmt.Errorf("plain error"),
+		},
+	}
+	for _, test := range tests {
+		err := withoutURL(test.inputError)
+		require.Equal(t, test.expectedError, err)
 	}
 }
 

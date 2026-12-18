@@ -58,7 +58,7 @@ func TestExecuteExecRun(t *testing.T) {
 			inputPlugin: func() *ExecuteExec {
 				return &ExecuteExec{Path: "/bin/sh", Args: []string{"-c", "echo hello"}, Timeout: 5, ExitCode: []int{0}, OutputRegex: "[invalid("}
 			},
-			expectedError: "output_regex is not a valid regex: error parsing regexp: missing closing ]: `[invalid(`",
+			expectedError: "output_regex is not a valid regex",
 		},
 		{
 			inputPlugin: func() *ExecuteExec {
@@ -186,7 +186,7 @@ func TestExecuteExecPopulate(t *testing.T) {
 		{
 			inputPlugin:   &ExecuteExec{config: ExecConfig{AllowedPaths: []string{"/usr/local/bin/script.sh"}, MaxTimeout: 300}},
 			inputAction:   &state.Action{Kind: "exec", Data: `{"path": "/usr/local/bin/script.sh", "timeout": 30, "exit_code": [0], "output_regex": "[invalid("}`},
-			expectedError: "output_regex is not a valid regex: error parsing regexp: missing closing ]: `[invalid(`",
+			expectedError: "output_regex is not a valid regex",
 			expectedPath:  "/usr/local/bin/script.sh",
 		},
 		{

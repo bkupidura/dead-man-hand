@@ -3,8 +3,10 @@ package execute
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"time"
 
@@ -26,7 +28,7 @@ func (d *ExecuteJSONPost) Run() error {
 	}
 	req, err := http.NewRequest("POST", d.URL, bytes.NewBuffer(marshaledData))
 	if err != nil {
-		return err
+		return withoutURL(err)
 	}
 
 	req.Header.Set("Content-Type", "application/json")
@@ -43,7 +45,7 @@ func (d *ExecuteJSONPost) Run() error {
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return err
+		return withoutURL(err)
 	}
 	defer resp.Body.Close()
 
@@ -52,6 +54,15 @@ func (d *ExecuteJSONPost) Run() error {
 	}
 
 	return fmt.Errorf("received wrong status code %d", resp.StatusCode)
+}
+
+// withoutURL drops the request URL from err, so its path and query never reach logs.
+func withoutURL(err error) error {
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		return urlErr.Err
+	}
+	return err
 }
 
 func (d *ExecuteJSONPost) populate(a *state.Action) error {

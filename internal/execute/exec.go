@@ -130,7 +130,7 @@ func (d *ExecuteExec) Run() error {
 	if d.OutputRegex != "" {
 		re, err := regexp.Compile(d.OutputRegex)
 		if err != nil {
-			return fmt.Errorf("output_regex is not a valid regex: %w", err)
+			return fmt.Errorf("output_regex is not a valid regex")
 		}
 		if !re.Match(output.buf.Bytes()) {
 			return fmt.Errorf("exec %s output did not match output_regex", d.Path)
@@ -164,7 +164,7 @@ func (d *ExecuteExec) populate(a *state.Action) error {
 	}
 	if d.OutputRegex != "" {
 		if _, err := regexp.Compile(d.OutputRegex); err != nil {
-			return fmt.Errorf("output_regex is not a valid regex: %w", err)
+			return fmt.Errorf("output_regex is not a valid regex")
 		}
 	}
 	return nil
