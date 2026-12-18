@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/mail"
 	"slices"
@@ -69,7 +70,7 @@ func (d *ExecuteMail) Run() error {
 		return err
 	}
 	if err := message.To(d.Destination...); err != nil {
-		return err
+		return fmt.Errorf("destination must be a valid address")
 	}
 
 	message.Subject(d.Subject)
@@ -78,7 +79,12 @@ func (d *ExecuteMail) Run() error {
 	ctx, cancel := context.WithTimeout(context.Background(), mailTimeout)
 	defer cancel()
 
+	// send errors list recipients and server replies echoing them, so only reason and code are kept.
 	if err := client.DialAndSendWithContext(ctx, message); err != nil {
+		var sendErr *gomail.SendError
+		if errors.As(err, &sendErr) {
+			return fmt.Errorf("unable to send mail: %s, smtp code %d", sendErr.Reason, sendErr.ErrorCode())
+		}
 		return err
 	}
 
@@ -102,7 +108,7 @@ func (d *ExecuteMail) populate(a *state.Action) error {
 
 	for _, destination := range d.Destination {
 		if _, err := mail.ParseAddress(destination); err != nil {
-			return fmt.Errorf("destination must be a valid address %s", err)
+			return fmt.Errorf("destination must be a valid address")
 		}
 	}
 

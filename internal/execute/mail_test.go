@@ -21,6 +21,7 @@ import (
 type mockSMTPHandler struct {
 	authShouldFail bool
 	fromShouldFail bool
+	rcptShouldFail bool
 	sessions       []*mockSMTPSession
 }
 
@@ -57,6 +58,12 @@ func (s *mockSMTPSession) Mail(from string, opts *smtp.MailOptions) error {
 }
 
 func (s *mockSMTPSession) Rcpt(to string, opts *smtp.RcptOptions) error {
+	if s.handler.rcptShouldFail {
+		return &smtp.SMTPError{
+			Code:    550,
+			Message: fmt.Sprintf("<%s>: Recipient address rejected", to),
+		}
+	}
 	s.to = append(s.to, to)
 	return nil
 }
@@ -264,6 +271,24 @@ func TestMailRun(t *testing.T) {
 			inputSMTPServerWithTLS: false,
 			inputMockSMTPHandler:   newSMTPHandler(false, false),
 		},
+		{
+			inputPlugin: &ExecuteMail{
+				config: MailConfig{
+					Username:    "test",
+					Password:    "test",
+					Server:      "localhost",
+					TLSPolicy:   "no_tls",
+					TLSInsecure: false,
+					From:        "test@test.com",
+				},
+				Message:     "Test",
+				Subject:     "test subject",
+				Destination: []string{"secret@test.com"},
+			},
+			inputSMTPServerWithTLS: false,
+			inputMockSMTPHandler:   &mockSMTPHandler{rcptShouldFail: true},
+			expectedError:          true,
+		},
 	}
 	generateCerts := exec.Command("sh", "-c", `openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 365 -subj "/C=US/ST=State/L=Locality/O=Organization/CN=localhost"`)
 	err := generateCerts.Run()
@@ -307,10 +332,13 @@ func TestMailRun(t *testing.T) {
 
 		if test.expectedError {
 			require.NotNil(t, err)
+			for _, destination := range test.inputPlugin.Destination {
+				require.NotContains(t, err.Error(), destination)
+			}
 		} else {
 			require.Nil(t, err)
 		}
-		if test.inputMockSMTPHandler != nil {
+		if test.inputMockSMTPHandler != nil && !test.expectedError {
 			var sessionIdx int
 			if test.inputSMTPServerWithTLS {
 				sessionIdx = 1
@@ -360,7 +388,7 @@ func TestMailPopulate(t *testing.T) {
 		{
 			inputPlugin:   &ExecuteMail{},
 			inputAction:   &state.Action{Kind: "mail", Data: `{"message": "test", "subject": "test2", "destination": ["test@test.com", "test@"]}`},
-			expectedError: "destination must be a valid address mail: missing '@' or angle-addr",
+			expectedError: "destination must be a valid address",
 		},
 		{
 			inputPlugin: &ExecuteMail{},
