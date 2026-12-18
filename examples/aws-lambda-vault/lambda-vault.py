@@ -37,6 +37,10 @@ CONFIG = {
 PROCESS_UNITS = {"minute": 60, "hour": 60 * 60}
 
 
+def http_bad_request():
+    return {"statusCode": 400, "body": "Bad Request"}
+
+
 def http_not_found():
     return {"statusCode": 404, "body": "Not Found"}
 
@@ -106,7 +110,9 @@ def authorized(event, path_segments):
 def lambda_handler(event, context):
     reqCtxHttp = event.get("requestContext", dict()).get("http", dict())
 
-    searcher = re.search(".+?/api/vault/(.+?)/", reqCtxHttp.get("path"))
+    searcher = re.search("/api/vault/([^/]+)/", reqCtxHttp.get("path"))
+    if searcher is None:
+        return http_not_found()
     endpoint = searcher.group(1)
 
     if endpoint not in ["alive", "store"]:
@@ -171,27 +177,43 @@ def lambda_handler(event, context):
 
         if method == "POST":
             if secret is not None:
-                return http_not_found()
+                return http_bad_request()
 
             try:
                 request_data = json.loads(event.get("body"))
             except:
-                return http_not_found()
+                return http_bad_request()
 
-            if "key" not in request_data or "process_after" not in request_data:
-                return http_not_found()
+            if not isinstance(request_data, dict):
+                return http_bad_request()
+            key = request_data.get("key")
+            process_after = request_data.get("process_after")
+            if not isinstance(key, str) or len(key) == 0:
+                return http_bad_request()
+            # bool is a subclass of int in python.
+            if type(process_after) is not int or process_after <= 0:
+                return http_bad_request()
+
+            # Mirrors DMH vault: first stored secret starts the clock, so it is released even without alive.
+            try:
+                last_seen_table.put_item(
+                    Item={"clientUUID": client_uuid, "lastSeen": now},
+                    ConditionExpression="attribute_not_exists(clientUUID)",
+                )
+            except last_seen_table.meta.client.exceptions.ConditionalCheckFailedException:
+                pass
 
             try:
                 secrets_table.put_item(
                     Item={
                         "clientUUID": client_uuid,
                         "secretUUID": secret_uuid,
-                        "key": request_data["key"],
-                        "processAfter": request_data["process_after"],
+                        "key": key,
+                        "processAfter": process_after,
                     },
                     ConditionExpression="attribute_not_exists(clientUUID) AND attribute_not_exists(secretUUID)",
                 )
             except secrets_table.meta.client.exceptions.ConditionalCheckFailedException:
-                return http_not_found()
+                return http_bad_request()
 
             return http_created()
