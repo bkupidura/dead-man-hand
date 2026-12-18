@@ -65,6 +65,10 @@ func withoutURL(err error) error {
 	return err
 }
 
+func (d *ExecuteJSONPost) populateConfig(e *Execute) error {
+	return nil
+}
+
 func (d *ExecuteJSONPost) populate(a *state.Action) error {
 	err := json.Unmarshal([]byte(a.Data), &d)
 	if err != nil {

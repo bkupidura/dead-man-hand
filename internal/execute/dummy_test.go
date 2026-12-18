@@ -47,6 +47,11 @@ func TestDummyPopulate(t *testing.T) {
 		},
 		{
 			inputPlugin:   &ExecuteDummy{},
+			inputAction:   &state.Action{Kind: "dummy", Data: `{"fail_on_populate_config": true}`},
+			expectedError: "FailOnPopulateConfig error",
+		},
+		{
+			inputPlugin:   &ExecuteDummy{},
 			inputAction:   &state.Action{Kind: "dummy", Data: `{}`},
 			expectedError: "message must be provided",
 		},
@@ -64,25 +69,5 @@ func TestDummyPopulate(t *testing.T) {
 			require.NotNil(t, err)
 			require.Equal(t, test.expectedError, err.Error())
 		}
-	}
-}
-
-func TestDummyPopulateConfig(t *testing.T) {
-	tests := []struct {
-		inputPlugin   *ExecuteDummy
-		expectedError error
-	}{
-		{
-			inputPlugin:   &ExecuteDummy{FailOnPopulateConfig: true},
-			expectedError: fmt.Errorf("FailOnPopulateConfig error"),
-		},
-		{
-			inputPlugin: &ExecuteDummy{FailOnPopulateConfig: false},
-		},
-	}
-	for _, test := range tests {
-		plugin := test.inputPlugin
-		err := plugin.populateConfig(&Execute{})
-		require.Equal(t, test.expectedError, err)
 	}
 }
