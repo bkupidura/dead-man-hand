@@ -16,28 +16,15 @@ import (
 
 func TestJsonPostRun(t *testing.T) {
 	tests := []struct {
-		inputPlugin     func(string) *ExecuteJSONPost
-		mockJsonMarshal func(any) ([]byte, error)
-		fakeHTTPServer  func() *httptest.Server
-		expectedError   bool
+		inputPlugin    func(string) *ExecuteJSONPost
+		fakeHTTPServer func() *httptest.Server
+		expectedError  bool
 	}{
 		{
 			inputPlugin: func(string) *ExecuteJSONPost {
 				return &ExecuteJSONPost{
-					URL:  "http://non-existing/path?token=secret",
-					Data: map[string]any{"test": "test"},
-				}
-			},
-			mockJsonMarshal: func(any) ([]byte, error) {
-				return []byte{}, fmt.Errorf("mockJsonMarshal error")
-			},
-			expectedError: true,
-		},
-		{
-			inputPlugin: func(string) *ExecuteJSONPost {
-				return &ExecuteJSONPost{
 					URL:  "broken\r",
-					Data: map[string]any{"test": "test"},
+					Data: json.RawMessage(`{"test":"test"}`),
 				}
 			},
 			expectedError: true,
@@ -46,7 +33,7 @@ func TestJsonPostRun(t *testing.T) {
 			inputPlugin: func(string) *ExecuteJSONPost {
 				return &ExecuteJSONPost{
 					URL:  "http://non-existing/path?token=secret",
-					Data: map[string]any{"test": "test"},
+					Data: json.RawMessage(`{"test":"test"}`),
 				}
 			},
 			expectedError: true,
@@ -55,7 +42,7 @@ func TestJsonPostRun(t *testing.T) {
 			inputPlugin: func(url string) *ExecuteJSONPost {
 				return &ExecuteJSONPost{
 					URL:         url,
-					Data:        map[string]any{"test": "test", "data": true},
+					Data:        json.RawMessage(`{"data":true,"test":"test"}`),
 					Headers:     map[string]string{"header1": "value1", "header2": "value2"},
 					SuccessCode: []int{http.StatusCreated},
 				}
@@ -79,7 +66,7 @@ func TestJsonPostRun(t *testing.T) {
 			inputPlugin: func(url string) *ExecuteJSONPost {
 				return &ExecuteJSONPost{
 					URL:         url,
-					Data:        map[string]any{"test": "test", "data": true},
+					Data:        json.RawMessage(`{"data":true,"test":"test"}`),
 					Headers:     map[string]string{"header1": "value1", "header2": "value2"},
 					SuccessCode: []int{http.StatusCreated},
 				}
@@ -100,9 +87,26 @@ func TestJsonPostRun(t *testing.T) {
 		},
 		{
 			inputPlugin: func(url string) *ExecuteJSONPost {
+				plugin := &ExecuteJSONPost{}
+				err := plugin.populate(&state.Action{Kind: "json_post", Data: fmt.Sprintf(`{"url": "%s", "success_code": [200], "data": {"account":12345678901234567890123,"amount":0.1000000000000000055511151231257827,"id":9007199254740993}}`, url)})
+				require.Nil(t, err)
+				return plugin
+			},
+			fakeHTTPServer: func() *httptest.Server {
+				s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					body, err := io.ReadAll(r.Body)
+					require.Nil(t, err)
+					require.Equal(t, `{"account":12345678901234567890123,"amount":0.1000000000000000055511151231257827,"id":9007199254740993}`, string(body))
+					w.WriteHeader(http.StatusOK)
+				}))
+				return s
+			},
+		},
+		{
+			inputPlugin: func(url string) *ExecuteJSONPost {
 				return &ExecuteJSONPost{
 					URL:         url + "/redirect",
-					Data:        map[string]any{"test": "test"},
+					Data:        json.RawMessage(`{"test":"test"}`),
 					SuccessCode: []int{http.StatusFound},
 				}
 			},
@@ -119,13 +123,6 @@ func TestJsonPostRun(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
-		jsonMarshal = json.Marshal
-		if test.mockJsonMarshal != nil {
-			jsonMarshal = test.mockJsonMarshal
-			defer func() {
-				jsonMarshal = json.Marshal
-			}()
-		}
 		var fakeServer *httptest.Server
 		var fakeURL string
 		if test.fakeHTTPServer != nil {
@@ -190,6 +187,15 @@ func TestJsonPostPopulate(t *testing.T) {
 			inputPlugin:   &ExecuteJSONPost{},
 			inputAction:   &state.Action{Kind: "json_post", Data: `{"url": "test", "success_code":[200], "data": {}}`},
 			expectedError: "data must be provided",
+		},
+		{
+			inputPlugin:   &ExecuteJSONPost{},
+			inputAction:   &state.Action{Kind: "json_post", Data: `{"url": "test", "success_code":[200], "data": ["test"]}`},
+			expectedError: "data must be provided",
+		},
+		{
+			inputPlugin: &ExecuteJSONPost{},
+			inputAction: &state.Action{Kind: "json_post", Data: `{"url": "test", "success_code":[200], "data": {"pin": 1e999}}`},
 		},
 		{
 			inputPlugin: &ExecuteJSONPost{},

@@ -176,13 +176,13 @@ func TestDMH(t *testing.T) {
 			require.Equal(t, `{"field1":"alive-test"}`, string(body))
 			require.Equal(t, "alive", r.Header.Get("type"))
 		} else if r.URL.RequestURI() == "/test" {
-			require.Equal(t, `{"key1":"value1","key2":true}`, string(body))
+			require.Equal(t, `{"key1": "value1", "key2": true}`, string(body))
 			require.Equal(t, "test", r.Header.Get("header1"))
 			require.Equal(t, "test2", r.Header.Get("header2"))
 		} else if r.URL.RequestURI() == "/action/once" {
 			require.Equal(t, `{"key1":"value1"}`, string(body))
 		} else if r.URL.RequestURI() == "/action/test" {
-			require.Equal(t, `{"key1":"value1","key2":"action/test"}`, string(body))
+			require.Equal(t, `{"key1":"value1", "key2": "action/test"}`, string(body))
 			require.Equal(t, "test1", r.Header.Get("header3"))
 			require.Equal(t, "test2", r.Header.Get("header4"))
 		} else if r.URL.RequestURI() == "/action/min_interval" {
@@ -190,7 +190,7 @@ func TestDMH(t *testing.T) {
 			require.Equal(t, "test1", r.Header.Get("header3"))
 			require.Equal(t, "test2", r.Header.Get("header4"))
 		} else if r.URL.RequestURI() == "/action/sig_auth" {
-			require.Regexp(t, `^\{"link":"https://dmh\.example\.com/alive\?e=[0-9a-z]+\\u0026s=[A-Za-z0-9_-]+"\}$`, string(body))
+			require.Regexp(t, `^\{"link":"https://dmh\.example\.com/alive\?e=[0-9a-z]+&s=[A-Za-z0-9_-]+"\}$`, string(body))
 		} else if r.URL.RequestURI() == "/action/fail" {
 			require.Equal(t, `{"key1":"fail"}`, string(body))
 			w.WriteHeader(http.StatusInternalServerError)

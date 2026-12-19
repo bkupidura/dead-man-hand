@@ -1,6 +1,7 @@
 package execute
 
 import (
+	"encoding/json"
 	"fmt"
 	"testing"
 
@@ -132,7 +133,7 @@ func TestPrepare(t *testing.T) {
 				Kind: "json_post", Data: `{"url":"test", "success_code": [200], "data": {"test": "value"}}`,
 			},
 			expectedData: &ExecuteJSONPost{
-				URL: "test", SuccessCode: []int{200}, Data: map[string]any{"test": "value"},
+				URL: "test", SuccessCode: []int{200}, Data: json.RawMessage(`{"test": "value"}`),
 			},
 		},
 		{
