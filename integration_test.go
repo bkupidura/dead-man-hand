@@ -1322,3 +1322,120 @@ func TestDMHVaultFileCorrupt(t *testing.T) {
 	require.Panics(t, main)
 	require.Contains(t, logBuf.String(), "unable to create vault")
 }
+
+func TestDMHPluginConfig(t *testing.T) {
+	stateFile := "integration_test_plugin_config_state.json"
+	vaultFile := "integration_test_plugin_config_vault.json"
+	configFile := "integration_test_plugin_config_config.yaml"
+
+	f, err := os.Create(configFile)
+	defer os.Remove(configFile)
+	require.Nil(t, err)
+	defer f.Close()
+	_, err = f.WriteString(fmt.Sprintf(`
+    components:
+      - dmh
+      - vault
+    auth:
+      enabled: false
+    action:
+      process_unit: hour
+    state:
+      file: %s
+    remote_vault:
+      url: http://127.0.0.1:18093
+      client_uuid: plugin-config-client
+    vault:
+      key: AGE-SECRET-KEY-1GEUMZFAZD42WGZFGATTTJHV4SURK8LU507QVCAKXKJP6UTFMJTCS0E3QJ4
+      file: %s
+    execute:
+      plugin:
+        bulksms:
+          token:
+            id: test-id
+            secret: test-secret
+        mail:
+          server: 127.0.0.1
+          from: dmh@example.com
+        exec:
+          allowed_paths:
+            - /opt/dmh/allowed.sh
+    `, stateFile, vaultFile))
+	require.Nil(t, err)
+	defer os.Remove(vaultFile)
+	defer os.Remove(stateFile)
+
+	err = os.Setenv("DMH_CONFIG_FILE", configFile)
+	require.Nil(t, err)
+	defer os.Unsetenv("DMH_CONFIG_FILE")
+
+	oldHTTPPort := api.HTTPPort
+	api.HTTPPort = 18093
+	defer func() { api.HTTPPort = oldHTTPPort }()
+
+	oldMetricInitialize := metricInitialize
+	metricInitialize = func(opts *metric.Options) *metric.PromCollector {
+		opts.Registry = prometheus.NewRegistry()
+		return metric.Initialize(opts)
+	}
+	defer func() { metricInitialize = oldMetricInitialize }()
+
+	logBuf := &syncBuffer{}
+	log.SetOutput(logBuf)
+	defer log.SetOutput(os.Stderr)
+
+	go main()
+	time.Sleep(1 * time.Second)
+
+	for _, test := range []struct {
+		inputAction       *state.Action
+		expectedCode      int
+		expectedErrorText string
+	}{
+		{
+			inputAction: &state.Action{
+				Kind:         "mail",
+				ProcessAfter: 1,
+				Data:         `{"destination":["user@example.com"],"subject":"subject","message":"message"}`,
+			},
+			expectedCode: http.StatusCreated,
+		},
+		{
+			inputAction: &state.Action{
+				Kind:         "bulksms",
+				ProcessAfter: 1,
+				Data:         `{"destination":["+48123456789"],"message":"message"}`,
+			},
+			expectedCode: http.StatusCreated,
+		},
+		{
+			inputAction: &state.Action{
+				Kind:         "exec",
+				ProcessAfter: 1,
+				Data:         `{"path":"/opt/dmh/allowed.sh","timeout":10,"exit_code":[0]}`,
+			},
+			expectedCode: http.StatusCreated,
+		},
+		{
+			inputAction: &state.Action{
+				Kind:         "exec",
+				ProcessAfter: 1,
+				Data:         `{"path":"/bin/sh","timeout":10,"exit_code":[0]}`,
+			},
+			expectedCode:      http.StatusBadRequest,
+			expectedErrorText: "path /bin/sh is not permitted by execute.plugin.exec config",
+		},
+	} {
+		actionJson, err := json.Marshal(test.inputAction)
+		require.Nil(t, err)
+
+		resp, err := http.Post("http://127.0.0.1:18093/api/action/store", "application/json", bytes.NewReader(actionJson))
+		require.Nil(t, err)
+		defer resp.Body.Close()
+		require.Equal(t, test.expectedCode, resp.StatusCode)
+
+		body, err := io.ReadAll(resp.Body)
+		require.Nil(t, err)
+		require.Contains(t, string(body), test.expectedErrorText)
+	}
+}
