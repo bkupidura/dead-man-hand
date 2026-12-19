@@ -369,56 +369,32 @@ func TestComponentsErrors(t *testing.T) {
 	}
 }
 
-func TestDispatcher(t *testing.T) {
+func TestProcessAction(t *testing.T) {
 	tests := []struct {
+		inputAction          *state.EncryptedAction
 		inputState           func() state.StateInterface
 		inputExecute         func() execute.ExecuteInterface
-		expectedActions      func() []*state.EncryptedAction
 		expectedStateCalls   map[string]int
 		expectedExecuteCalls map[string]int
 		expectedMetrics      []string
 	}{
 		{
+			inputAction: &state.EncryptedAction{Processed: 2},
 			inputState: func() state.StateInterface {
 				s := new(mockState)
-				s.On("GetActions").Return([]*state.EncryptedAction{})
 				return s
 			},
 			inputExecute: func() execute.ExecuteInterface {
 				e := new(mockExecute)
 				return e
 			},
-			expectedStateCalls: map[string]int{
-				"GetActions": 1,
-			},
 		},
 		{
-			inputState: func() state.StateInterface {
-				s := new(mockState)
-				s.On("GetActions").Return([]*state.EncryptedAction{
-					{Processed: 2},
-					{Processed: 2},
-				})
-				return s
-			},
-			inputExecute: func() execute.ExecuteInterface {
-				e := new(mockExecute)
-				return e
-			},
-			expectedStateCalls: map[string]int{
-				"GetActions": 1,
-			},
-		},
-		{
+			inputAction: &state.EncryptedAction{Processed: 0, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10}},
 			inputState: func() state.StateInterface {
 				mockTime, err := time.Parse("2006-01-02T15:04:05.999999-07:00", "2025-03-26T14:55:40.119447+01:00")
 				require.Nil(t, err)
 				s := new(mockState)
-				s.On("GetActions").Return([]*state.EncryptedAction{
-					{Processed: 2},
-					{Processed: 2},
-					{Processed: 0, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10}},
-				})
 				s.On("GetLastSeen").Return(mockTime)
 				s.On("GetActionLastRun", "test-uuid").Return(time.Time{}, fmt.Errorf("mockGetActionLastRun"))
 				return s
@@ -428,7 +404,6 @@ func TestDispatcher(t *testing.T) {
 				return e
 			},
 			expectedStateCalls: map[string]int{
-				"GetActions":       1,
 				"GetLastSeen":      1,
 				"GetActionLastRun": 1,
 			},
@@ -437,15 +412,11 @@ func TestDispatcher(t *testing.T) {
 			},
 		},
 		{
+			inputAction: &state.EncryptedAction{Processed: 0, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10}},
 			inputState: func() state.StateInterface {
 				mockTime, err := time.Parse("2006-01-02T15:04:05.999999-07:00", "2025-03-26T14:55:40.119447+01:00")
 				require.Nil(t, err)
 				s := new(mockState)
-				s.On("GetActions").Return([]*state.EncryptedAction{
-					{Processed: 2},
-					{Processed: 2},
-					{Processed: 0, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10}},
-				})
 				s.On("GetLastSeen").Return(mockTime)
 				s.On("GetActionLastRun", "test-uuid").Return(mockTime, nil)
 				s.On("DecryptAction", "test-uuid").Return(nil, fmt.Errorf("mockDecryptAction error"))
@@ -456,7 +427,6 @@ func TestDispatcher(t *testing.T) {
 				return e
 			},
 			expectedStateCalls: map[string]int{
-				"GetActions":       1,
 				"GetLastSeen":      1,
 				"GetActionLastRun": 1,
 				"DecryptAction":    1,
@@ -466,15 +436,11 @@ func TestDispatcher(t *testing.T) {
 			},
 		},
 		{
+			inputAction: &state.EncryptedAction{Processed: 0, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}},
 			inputState: func() state.StateInterface {
 				mockTime, err := time.Parse("2006-01-02T15:04:05.999999-07:00", "2025-03-26T14:55:40.119447+01:00")
 				require.Nil(t, err)
 				s := new(mockState)
-				s.On("GetActions").Return([]*state.EncryptedAction{
-					{Processed: 2},
-					{Processed: 2},
-					{Processed: 0, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}},
-				})
 				s.On("GetLastSeen").Return(mockTime)
 				s.On("GetActionLastRun", "test-uuid").Return(mockTime, nil)
 				s.On("DecryptAction", "test-uuid").Return(&state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}, nil)
@@ -486,7 +452,6 @@ func TestDispatcher(t *testing.T) {
 				return e
 			},
 			expectedStateCalls: map[string]int{
-				"GetActions":       1,
 				"GetLastSeen":      1,
 				"GetActionLastRun": 1,
 				"DecryptAction":    1,
@@ -499,15 +464,11 @@ func TestDispatcher(t *testing.T) {
 			},
 		},
 		{
+			inputAction: &state.EncryptedAction{Processed: 0, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}},
 			inputState: func() state.StateInterface {
 				mockTime, err := time.Parse("2006-01-02T15:04:05.999999-07:00", "2025-03-26T14:55:40.119447+01:00")
 				require.Nil(t, err)
 				s := new(mockState)
-				s.On("GetActions").Return([]*state.EncryptedAction{
-					{Processed: 2},
-					{Processed: 2},
-					{Processed: 0, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}},
-				})
 				s.On("GetLastSeen").Return(mockTime)
 				s.On("GetActionLastRun", "test-uuid").Return(mockTime, nil)
 				s.On("DecryptAction", "test-uuid").Return(&state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}, nil)
@@ -519,15 +480,7 @@ func TestDispatcher(t *testing.T) {
 				e.On("Run", &state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}).Return(nil)
 				return e
 			},
-			expectedActions: func() []*state.EncryptedAction {
-				return []*state.EncryptedAction{
-					{Processed: 2},
-					{Processed: 2},
-					{Processed: 0, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}},
-				}
-			},
 			expectedStateCalls: map[string]int{
-				"GetActions":          2,
 				"GetLastSeen":         1,
 				"GetActionLastRun":    1,
 				"DecryptAction":       1,
@@ -541,20 +494,11 @@ func TestDispatcher(t *testing.T) {
 			},
 		},
 		{
+			inputAction: &state.EncryptedAction{Processed: 0, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}},
 			inputState: func() state.StateInterface {
 				mockTime, err := time.Parse("2006-01-02T15:04:05.999999-07:00", "2025-03-26T14:55:40.119447+01:00")
 				require.Nil(t, err)
 				s := new(mockState)
-				s.On("GetActions").Return([]*state.EncryptedAction{
-					{Processed: 2},
-					{Processed: 2},
-					{Processed: 0, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}},
-				}).Once()
-				s.On("GetActions").Return([]*state.EncryptedAction{
-					{Processed: 2},
-					{Processed: 2},
-					{Processed: 0, UUID: "test-uuid", LastRun: mockTime, Action: state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}},
-				}).Once()
 				s.On("GetLastSeen").Return(mockTime)
 				s.On("GetActionLastRun", "test-uuid").Return(mockTime, nil)
 				s.On("DecryptAction", "test-uuid").Return(&state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}, nil)
@@ -567,17 +511,7 @@ func TestDispatcher(t *testing.T) {
 				e.On("Run", &state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}).Return(nil)
 				return e
 			},
-			expectedActions: func() []*state.EncryptedAction {
-				mockTime, err := time.Parse("2006-01-02T15:04:05.999999-07:00", "2025-03-26T14:55:40.119447+01:00")
-				require.Nil(t, err)
-				return []*state.EncryptedAction{
-					{Processed: 2},
-					{Processed: 2},
-					{Processed: 0, UUID: "test-uuid", LastRun: mockTime, Action: state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}},
-				}
-			},
 			expectedStateCalls: map[string]int{
-				"GetActions":            2,
 				"GetLastSeen":           1,
 				"GetActionLastRun":      1,
 				"DecryptAction":         1,
@@ -592,20 +526,11 @@ func TestDispatcher(t *testing.T) {
 			},
 		},
 		{
+			inputAction: &state.EncryptedAction{Processed: 0, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}},
 			inputState: func() state.StateInterface {
 				mockTime, err := time.Parse("2006-01-02T15:04:05.999999-07:00", "2025-03-26T14:55:40.119447+01:00")
 				require.Nil(t, err)
 				s := new(mockState)
-				s.On("GetActions").Return([]*state.EncryptedAction{
-					{Processed: 2},
-					{Processed: 2},
-					{Processed: 0, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}},
-				}).Once()
-				s.On("GetActions").Return([]*state.EncryptedAction{
-					{Processed: 2},
-					{Processed: 2},
-					{Processed: 2, UUID: "test-uuid", LastRun: mockTime, Action: state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}},
-				}).Once()
 				s.On("GetLastSeen").Return(mockTime)
 				s.On("GetActionLastRun", "test-uuid").Return(mockTime, nil)
 				s.On("DecryptAction", "test-uuid").Return(&state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}, nil)
@@ -618,17 +543,7 @@ func TestDispatcher(t *testing.T) {
 				e.On("Run", &state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}).Return(nil)
 				return e
 			},
-			expectedActions: func() []*state.EncryptedAction {
-				mockTime, err := time.Parse("2006-01-02T15:04:05.999999-07:00", "2025-03-26T14:55:40.119447+01:00")
-				require.Nil(t, err)
-				return []*state.EncryptedAction{
-					{Processed: 2},
-					{Processed: 2},
-					{Processed: 2, UUID: "test-uuid", LastRun: mockTime, Action: state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}},
-				}
-			},
 			expectedStateCalls: map[string]int{
-				"GetActions":            2,
 				"GetLastSeen":           1,
 				"GetActionLastRun":      1,
 				"DecryptAction":         1,
@@ -640,20 +555,11 @@ func TestDispatcher(t *testing.T) {
 			},
 		},
 		{
+			inputAction: &state.EncryptedAction{Processed: 0, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10, MinInterval: 10, Kind: "dummy", Data: `{"message": "test"}`}},
 			inputState: func() state.StateInterface {
 				mockTime, err := time.Parse("2006-01-02T15:04:05.999999-07:00", "2025-03-26T14:55:40.119447+01:00")
 				require.Nil(t, err)
 				s := new(mockState)
-				s.On("GetActions").Return([]*state.EncryptedAction{
-					{Processed: 2},
-					{Processed: 2},
-					{Processed: 0, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10, MinInterval: 10, Kind: "dummy", Data: `{"message": "test"}`}},
-				}).Once()
-				s.On("GetActions").Return([]*state.EncryptedAction{
-					{Processed: 2},
-					{Processed: 2},
-					{Processed: 0, UUID: "test-uuid", LastRun: mockTime, Action: state.Action{ProcessAfter: 10, MinInterval: 10, Kind: "dummy", Data: `{"message": "test"}`}},
-				}).Once()
 				s.On("GetLastSeen").Return(mockTime)
 				s.On("GetActionLastRun", "test-uuid").Return(mockTime, nil)
 				s.On("DecryptAction", "test-uuid").Return(&state.Action{ProcessAfter: 10, MinInterval: 10, Kind: "dummy", Data: `{"message": "test"}`}, nil)
@@ -665,17 +571,7 @@ func TestDispatcher(t *testing.T) {
 				e.On("Run", &state.Action{ProcessAfter: 10, MinInterval: 10, Kind: "dummy", Data: `{"message": "test"}`}).Return(nil)
 				return e
 			},
-			expectedActions: func() []*state.EncryptedAction {
-				mockTime, err := time.Parse("2006-01-02T15:04:05.999999-07:00", "2025-03-26T14:55:40.119447+01:00")
-				require.Nil(t, err)
-				return []*state.EncryptedAction{
-					{Processed: 2},
-					{Processed: 2},
-					{Processed: 0, UUID: "test-uuid", LastRun: mockTime, Action: state.Action{ProcessAfter: 10, MinInterval: 10, Kind: "dummy", Data: `{"message": "test"}`}},
-				}
-			},
 			expectedStateCalls: map[string]int{
-				"GetActions":          2,
 				"GetLastSeen":         1,
 				"GetActionLastRun":    1,
 				"DecryptAction":       1,
@@ -685,26 +581,69 @@ func TestDispatcher(t *testing.T) {
 				"Run": 1,
 			},
 		},
+		{
+			inputAction: &state.EncryptedAction{Processed: 0, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10}},
+			inputState: func() state.StateInterface {
+				s := new(mockState)
+				s.On("GetLastSeen").Return(time.Now())
+				return s
+			},
+			inputExecute: func() execute.ExecuteInterface {
+				e := new(mockExecute)
+				return e
+			},
+			expectedStateCalls: map[string]int{
+				"GetLastSeen": 1,
+			},
+		},
+		{
+			inputAction: &state.EncryptedAction{Processed: 0, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10, MinInterval: 10}},
+			inputState: func() state.StateInterface {
+				mockTime, err := time.Parse("2006-01-02T15:04:05.999999-07:00", "2025-03-26T14:55:40.119447+01:00")
+				require.Nil(t, err)
+				s := new(mockState)
+				s.On("GetLastSeen").Return(mockTime)
+				s.On("GetActionLastRun", "test-uuid").Return(time.Now(), nil)
+				return s
+			},
+			inputExecute: func() execute.ExecuteInterface {
+				e := new(mockExecute)
+				return e
+			},
+			expectedStateCalls: map[string]int{
+				"GetLastSeen":      1,
+				"GetActionLastRun": 1,
+			},
+		},
+		{
+			inputAction: &state.EncryptedAction{Processed: 1, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10}},
+			inputState: func() state.StateInterface {
+				mockTime, err := time.Parse("2006-01-02T15:04:05.999999-07:00", "2025-03-26T14:55:40.119447+01:00")
+				require.Nil(t, err)
+				s := new(mockState)
+				s.On("GetLastSeen").Return(mockTime)
+				s.On("GetActionLastRun", "test-uuid").Return(mockTime, nil)
+				s.On("MarkActionAsProcessed", "test-uuid").Return(nil)
+				return s
+			},
+			inputExecute: func() execute.ExecuteInterface {
+				e := new(mockExecute)
+				return e
+			},
+			expectedStateCalls: map[string]int{
+				"GetLastSeen":           1,
+				"GetActionLastRun":      1,
+				"MarkActionAsProcessed": 1,
+			},
+		},
 	}
-	getActionsInterval = 2
-	getActionsIntervalUnit = time.Second
-	defer func() {
-		getActionsInterval = 5
-		getActionsIntervalUnit = time.Minute
-	}()
 	for _, test := range tests {
 		s := test.inputState()
 		e := test.inputExecute()
 		mOpts := &metric.Options{State: s, Registry: prometheus.NewRegistry()}
 		m := metric.Initialize(mOpts)
-		chStop := make(chan bool)
-		go dispatcher(s, e, m, time.Second, chStop)
-		time.Sleep(time.Duration(3) * getActionsIntervalUnit)
-		chStop <- true
+		processAction(s, e, m, test.inputAction, time.Second)
 		m.Stop()
-		if test.expectedActions != nil {
-			require.Equal(t, test.expectedActions(), s.GetActions())
-		}
 		if test.expectedStateCalls != nil {
 			for k, v := range test.expectedStateCalls {
 				s.(*mockState).AssertNumberOfCalls(t, k, v)
@@ -727,6 +666,89 @@ func TestDispatcher(t *testing.T) {
 		require.Nil(t, err)
 		for _, expectedMetric := range test.expectedMetrics {
 			require.Regexp(t, regexp.MustCompile(expectedMetric), string(body))
+		}
+		if len(test.expectedMetrics) == 0 {
+			require.NotContains(t, string(body), "dmh_action_errors_total")
+		}
+	}
+}
+
+func TestDispatcher(t *testing.T) {
+	tests := []struct {
+		inputState           func() state.StateInterface
+		inputExecute         func() execute.ExecuteInterface
+		expectedStateCalls   map[string]int
+		expectedExecuteCalls map[string]int
+	}{
+		{
+			inputState: func() state.StateInterface {
+				s := new(mockState)
+				s.On("GetActions").Return([]*state.EncryptedAction{})
+				return s
+			},
+			inputExecute: func() execute.ExecuteInterface {
+				e := new(mockExecute)
+				return e
+			},
+			expectedStateCalls: map[string]int{
+				"GetActions": 1,
+			},
+		},
+		{
+			inputState: func() state.StateInterface {
+				mockTime, err := time.Parse("2006-01-02T15:04:05.999999-07:00", "2025-03-26T14:55:40.119447+01:00")
+				require.Nil(t, err)
+				s := new(mockState)
+				s.On("GetActions").Return([]*state.EncryptedAction{
+					{Processed: 2},
+					{Processed: 0, UUID: "test-uuid", Action: state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}},
+				})
+				s.On("GetLastSeen").Return(mockTime)
+				s.On("GetActionLastRun", "test-uuid").Return(mockTime, nil)
+				s.On("DecryptAction", "test-uuid").Return(&state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}, nil)
+				s.On("UpdateActionLastRun", "test-uuid").Return(nil)
+				s.On("MarkActionAsProcessed", "test-uuid").Return(nil)
+				return s
+			},
+			inputExecute: func() execute.ExecuteInterface {
+				e := new(mockExecute)
+				e.On("Run", &state.Action{ProcessAfter: 10, Kind: "dummy", Data: `{"message": "test"}`}).Return(nil)
+				return e
+			},
+			expectedStateCalls: map[string]int{
+				"GetActions":            1,
+				"GetLastSeen":           1,
+				"MarkActionAsProcessed": 1,
+			},
+			expectedExecuteCalls: map[string]int{
+				"Run": 1,
+			},
+		},
+	}
+	getActionsInterval = 2
+	getActionsIntervalUnit = time.Second
+	defer func() {
+		getActionsInterval = 5
+		getActionsIntervalUnit = time.Minute
+	}()
+	for _, test := range tests {
+		s := test.inputState()
+		e := test.inputExecute()
+		m := metric.Initialize(&metric.Options{State: s, Registry: prometheus.NewRegistry()})
+		chStop := make(chan bool)
+		go dispatcher(s, e, m, time.Second, chStop)
+		time.Sleep(time.Duration(3) * getActionsIntervalUnit)
+		chStop <- true
+		m.Stop()
+		if test.expectedStateCalls != nil {
+			for k, v := range test.expectedStateCalls {
+				s.(*mockState).AssertNumberOfCalls(t, k, v)
+			}
+		}
+		if test.expectedExecuteCalls != nil {
+			for k, v := range test.expectedExecuteCalls {
+				e.(*mockExecute).AssertNumberOfCalls(t, k, v)
+			}
 		}
 	}
 }

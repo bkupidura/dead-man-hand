@@ -34,6 +34,11 @@ func (d *ExecuteDummy) populate(a *state.Action) error {
 		return fmt.Errorf("FailOnPopulate error")
 	}
 
+	// Checked here as config is populated before Action.Data is parsed.
+	if d.FailOnPopulateConfig {
+		return fmt.Errorf("FailOnPopulateConfig error")
+	}
+
 	if d.Message == "" {
 		return fmt.Errorf("message must be provided")
 	}
@@ -42,8 +47,5 @@ func (d *ExecuteDummy) populate(a *state.Action) error {
 }
 
 func (d *ExecuteDummy) populateConfig(e *Execute) error {
-	if d.FailOnPopulateConfig {
-		return fmt.Errorf("FailOnPopulateConfig error")
-	}
 	return nil
 }

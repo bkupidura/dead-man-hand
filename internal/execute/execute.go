@@ -14,7 +14,18 @@ var (
 
 // executeData describes interface for every execute plugin.
 type executeData interface {
-	Run() error // Run executes plugin
+	Run() error                    // Run executes plugin
+	populateConfig(*Execute) error // populateConfig copies and validates plugin config
+	populate(*state.Action) error  // populate parses and validates Action.Data, config is already populated
+}
+
+// plugins maps Action.Kind into plugin constructor.
+var plugins = map[string]func() executeData{
+	"json_post": func() executeData { return &ExecuteJSONPost{} },
+	"bulksms":   func() executeData { return &ExecuteBulkSMS{} },
+	"mail":      func() executeData { return &ExecuteMail{} },
+	"dummy":     func() executeData { return &ExecuteDummy{} },
+	"exec":      func() executeData { return &ExecuteExec{} },
 }
 
 // ExecuteInterface describes interface for Execute.
@@ -62,52 +73,18 @@ func (e *Execute) CheckAction(a *state.Action) error {
 	return err
 }
 
-// prepare unmarshals Action.Data into the matching plugin, then populates its config and data.
+// prepare populates config and Action.Data into the matching plugin.
 func (e *Execute) prepare(action *state.Action) (executeData, error) {
-	switch action.Kind {
-	case "json_post":
-		data := &ExecuteJSONPost{}
-		if err := data.populate(action); err != nil {
-			return nil, err
-		}
-		return data, nil
-	case "bulksms":
-		data := &ExecuteBulkSMS{}
-		if err := data.populateConfig(e); err != nil {
-			return nil, err
-		}
-		if err := data.populate(action); err != nil {
-			return nil, err
-		}
-		return data, nil
-	case "mail":
-		data := &ExecuteMail{}
-		if err := data.populateConfig(e); err != nil {
-			return nil, err
-		}
-		if err := data.populate(action); err != nil {
-			return nil, err
-		}
-		return data, nil
-	case "dummy":
-		data := &ExecuteDummy{}
-		if err := data.populate(action); err != nil {
-			return nil, err
-		}
-		if err := data.populateConfig(e); err != nil {
-			return nil, err
-		}
-		return data, nil
-	case "exec":
-		data := &ExecuteExec{}
-		if err := data.populateConfig(e); err != nil {
-			return nil, err
-		}
-		if err := data.populate(action); err != nil {
-			return nil, err
-		}
-		return data, nil
-	default:
+	newPlugin, ok := plugins[action.Kind]
+	if !ok {
 		return nil, fmt.Errorf("unknown kind %s", action.Kind)
 	}
+	data := newPlugin()
+	if err := data.populateConfig(e); err != nil {
+		return nil, err
+	}
+	if err := data.populate(action); err != nil {
+		return nil, err
+	}
+	return data, nil
 }

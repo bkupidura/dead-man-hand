@@ -110,51 +110,57 @@ func dispatcher(s state.StateInterface, e execute.ExecuteInterface, m *metric.Pr
 		select {
 		case <-processActionsTicker.C:
 			for _, a := range s.GetActions() {
-				if a.Processed == 2 {
-					continue
-				}
-				now := time.Now()
-				if now.Sub(s.GetLastSeen()) > time.Duration(a.ProcessAfter)*actionProcessUnit {
-					lastRun, err := s.GetActionLastRun(a.UUID)
-					if err != nil {
-						log.Printf("unable to get action last run  %s: %s", a.UUID, err)
-						m.UpdateDMHActionErrors(a.UUID, "GetActionLastRun", 1)
-						continue
-					}
-					if now.Sub(lastRun) > time.Duration(a.MinInterval)*actionProcessUnit {
-						if a.Processed == 0 {
-							log.Printf("running action %s (kind:%s, comment:%s)", a.UUID, a.Kind, a.Comment)
-							decryptedAction, err := s.DecryptAction(a.UUID)
-							if err != nil {
-								log.Printf("unable to decrypt action %s: %s", a.UUID, err)
-								m.UpdateDMHActionErrors(a.UUID, "DecryptAction", 1)
-								continue
-							}
-
-							if err := e.Run(decryptedAction); err != nil {
-								log.Printf("unable to run action %s: %s", a.UUID, err)
-								m.UpdateDMHActionErrors(a.UUID, "Run", 1)
-								continue
-							}
-							if err := s.UpdateActionLastRun(a.UUID); err != nil {
-								log.Printf("unable to update action last run %s: %s", a.UUID, err)
-								m.UpdateDMHActionErrors(a.UUID, "UpdateActionLastRun", 1)
-								continue
-							}
-						}
-						if a.MinInterval <= 0 {
-							if err := s.MarkActionAsProcessed(a.UUID); err != nil {
-								log.Printf("unable to mark action %s as processed: %s", a.UUID, err)
-								m.UpdateDMHActionErrors(a.UUID, "MarkActionAsProcessed", 1)
-								continue
-							}
-						}
-					}
-				}
+				processAction(s, e, m, a, actionProcessUnit)
 			}
 		// used only for tests
 		case <-chStop:
 			return
+		}
+	}
+}
+
+// processAction runs action when it is released and its MinInterval passed,
+// then marks it as processed when it is not repeatable.
+func processAction(s state.StateInterface, e execute.ExecuteInterface, m *metric.PromCollector, a *state.EncryptedAction, actionProcessUnit time.Duration) {
+	if a.Processed == 2 {
+		return
+	}
+	now := time.Now()
+	if now.Sub(s.GetLastSeen()) <= time.Duration(a.ProcessAfter)*actionProcessUnit {
+		return
+	}
+	lastRun, err := s.GetActionLastRun(a.UUID)
+	if err != nil {
+		log.Printf("unable to get action last run  %s: %s", a.UUID, err)
+		m.UpdateDMHActionErrors(a.UUID, "GetActionLastRun", 1)
+		return
+	}
+	if now.Sub(lastRun) <= time.Duration(a.MinInterval)*actionProcessUnit {
+		return
+	}
+	if a.Processed == 0 {
+		log.Printf("running action %s (kind:%s, comment:%s)", a.UUID, a.Kind, a.Comment)
+		decryptedAction, err := s.DecryptAction(a.UUID)
+		if err != nil {
+			log.Printf("unable to decrypt action %s: %s", a.UUID, err)
+			m.UpdateDMHActionErrors(a.UUID, "DecryptAction", 1)
+			return
+		}
+		if err := e.Run(decryptedAction); err != nil {
+			log.Printf("unable to run action %s: %s", a.UUID, err)
+			m.UpdateDMHActionErrors(a.UUID, "Run", 1)
+			return
+		}
+		if err := s.UpdateActionLastRun(a.UUID); err != nil {
+			log.Printf("unable to update action last run %s: %s", a.UUID, err)
+			m.UpdateDMHActionErrors(a.UUID, "UpdateActionLastRun", 1)
+			return
+		}
+	}
+	if a.MinInterval <= 0 {
+		if err := s.MarkActionAsProcessed(a.UUID); err != nil {
+			log.Printf("unable to mark action %s as processed: %s", a.UUID, err)
+			m.UpdateDMHActionErrors(a.UUID, "MarkActionAsProcessed", 1)
 		}
 	}
 }
