@@ -30,6 +30,11 @@ func TestNew(t *testing.T) {
 					Server:    "server",
 					TLSPolicy: "no_tls",
 				},
+				ExecConf: ExecConfig{
+					AllowedPaths: []string{"/usr/local/bin/script.sh"},
+					DeniedPaths:  []string{"/usr/local/bin/dangerous.sh"},
+					MaxTimeout:   300,
+				},
 			},
 			expectedExecute: func() ExecuteInterface {
 				return &Execute{
@@ -45,6 +50,11 @@ func TestNew(t *testing.T) {
 						Password:  "password",
 						Server:    "server",
 						TLSPolicy: "no_tls",
+					},
+					execConf: ExecConfig{
+						AllowedPaths: []string{"/usr/local/bin/script.sh"},
+						DeniedPaths:  []string{"/usr/local/bin/dangerous.sh"},
+						MaxTimeout:   300,
 					},
 				}
 			},
