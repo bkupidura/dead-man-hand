@@ -16,17 +16,13 @@ import (
 type ExecuteJSONPost struct {
 	URL         string            `json:"url"`
 	Headers     map[string]string `json:"headers"`
-	Data        map[string]any    `json:"data"`
+	Data        json.RawMessage   `json:"data"`
 	SuccessCode []int             `json:"success_code"`
 }
 
 // Run will sent HTTP POST request which application/json encoding.
 func (d *ExecuteJSONPost) Run() error {
-	marshaledData, err := jsonMarshal(d.Data)
-	if err != nil {
-		return err
-	}
-	req, err := http.NewRequest("POST", d.URL, bytes.NewBuffer(marshaledData))
+	req, err := http.NewRequest("POST", d.URL, bytes.NewBuffer(d.Data))
 	if err != nil {
 		return withoutURL(err)
 	}
@@ -80,7 +76,9 @@ func (d *ExecuteJSONPost) populate(a *state.Action) error {
 	if len(d.SuccessCode) == 0 {
 		return fmt.Errorf("success_code must be provided")
 	}
-	if len(d.Data) == 0 {
+	// data is sent as provided, so it is checked without decoding values (numbers keep their precision).
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(d.Data, &fields); err != nil || len(fields) == 0 {
 		return fmt.Errorf("data must be provided")
 	}
 	return nil
