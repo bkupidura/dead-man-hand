@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"regexp"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -293,15 +294,15 @@ func TestCollectSlow(t *testing.T) {
 func TestSecretExists(t *testing.T) {
 	tests := []struct {
 		inputVaultToken  string
-		inputSetup       func() (url string, attempts *int)
+		inputSetup       func() (url string, attempts *atomic.Int32)
 		expectedResult   bool
 		expectedAttempts int
 	}{
 		{
-			inputSetup: func() (string, *int) {
-				attempts := new(int)
+			inputSetup: func() (string, *atomic.Int32) {
+				attempts := new(atomic.Int32)
 				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					*attempts++
+					attempts.Add(1)
 					w.WriteHeader(200)
 				}))
 				return server.URL, attempts
@@ -310,10 +311,10 @@ func TestSecretExists(t *testing.T) {
 			expectedAttempts: 1,
 		},
 		{
-			inputSetup: func() (string, *int) {
-				attempts := new(int)
+			inputSetup: func() (string, *atomic.Int32) {
+				attempts := new(atomic.Int32)
 				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					*attempts++
+					attempts.Add(1)
 					w.WriteHeader(423)
 				}))
 				return server.URL, attempts
@@ -322,24 +323,24 @@ func TestSecretExists(t *testing.T) {
 			expectedAttempts: 1,
 		},
 		{
-			inputSetup: func() (string, *int) {
-				return "http://invalid-url\r", new(int)
+			inputSetup: func() (string, *atomic.Int32) {
+				return "http://invalid-url\r", new(atomic.Int32)
 			},
 			expectedResult:   false,
 			expectedAttempts: 0,
 		},
 		{
-			inputSetup: func() (string, *int) {
-				return "http://127.0.0.1:1", new(int)
+			inputSetup: func() (string, *atomic.Int32) {
+				return "http://127.0.0.1:1", new(atomic.Int32)
 			},
 			expectedResult:   false,
 			expectedAttempts: 0,
 		},
 		{
-			inputSetup: func() (string, *int) {
-				attempts := new(int)
+			inputSetup: func() (string, *atomic.Int32) {
+				attempts := new(atomic.Int32)
 				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					*attempts++
+					attempts.Add(1)
 					w.WriteHeader(500)
 				}))
 				return server.URL, attempts
@@ -348,11 +349,10 @@ func TestSecretExists(t *testing.T) {
 			expectedAttempts: 3,
 		},
 		{
-			inputSetup: func() (string, *int) {
-				attempts := new(int)
+			inputSetup: func() (string, *atomic.Int32) {
+				attempts := new(atomic.Int32)
 				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					*attempts++
-					if *attempts < 3 {
+					if attempts.Add(1) < 3 {
 						w.WriteHeader(500)
 						return
 					}
@@ -365,10 +365,10 @@ func TestSecretExists(t *testing.T) {
 		},
 		{
 			inputVaultToken: "test-vault-token",
-			inputSetup: func() (string, *int) {
-				attempts := new(int)
+			inputSetup: func() (string, *atomic.Int32) {
+				attempts := new(atomic.Int32)
 				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					*attempts++
+					attempts.Add(1)
 					require.Equal(t, "Bearer test-vault-token", r.Header.Get("Authorization"))
 					w.WriteHeader(200)
 				}))
@@ -378,10 +378,10 @@ func TestSecretExists(t *testing.T) {
 			expectedAttempts: 1,
 		},
 		{
-			inputSetup: func() (string, *int) {
-				attempts := new(int)
+			inputSetup: func() (string, *atomic.Int32) {
+				attempts := new(atomic.Int32)
 				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					*attempts++
+					attempts.Add(1)
 					require.Equal(t, "", r.Header.Get("Authorization"))
 					w.WriteHeader(200)
 				}))
@@ -403,7 +403,7 @@ func TestSecretExists(t *testing.T) {
 		url, attempts := test.inputSetup()
 		result := p.secretExists(url)
 		require.Equal(t, test.expectedResult, result)
-		require.Equal(t, test.expectedAttempts, *attempts)
+		require.Equal(t, test.expectedAttempts, int(attempts.Load()))
 	}
 }
 

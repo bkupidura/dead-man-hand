@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -151,23 +152,25 @@ func TestDMH(t *testing.T) {
 		defer os.Unsetenv(k)
 	}
 
-	hitEndpoint := map[string]int{
-		"/alive":                 0,
-		"/test":                  0,
-		"/action/once":           0,
-		"/action/test":           0,
-		"/action/min_interval":   0,
-		"/action/fail":           0,
-		"/action/never_executed": 0,
-		"/action/missing_key":    0,
-		"/action/sig_auth":       0,
+	hitEndpoint := map[string]*atomic.Int32{
+		"/alive":                 new(atomic.Int32),
+		"/test":                  new(atomic.Int32),
+		"/action/once":           new(atomic.Int32),
+		"/action/test":           new(atomic.Int32),
+		"/action/min_interval":   new(atomic.Int32),
+		"/action/fail":           new(atomic.Int32),
+		"/action/never_executed": new(atomic.Int32),
+		"/action/missing_key":    new(atomic.Int32),
+		"/action/sig_auth":       new(atomic.Int32),
 	}
 	// Lets start fake server which can be used by Actions.
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
 		require.Nil(t, err)
 
-		hitEndpoint[r.URL.RequestURI()] += 1
+		if counter, ok := hitEndpoint[r.URL.RequestURI()]; ok {
+			counter.Add(1)
+		}
 
 		if r.URL.RequestURI() == "/alive" {
 			require.Equal(t, `{"field1":"alive-test"}`, string(body))
@@ -531,8 +534,7 @@ func TestDMH(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, resp.StatusCode)
 
 	// Lets ensure that all fakeServer endpoints were visited
-	require.Equal(t, 9, len(hitEndpoint))
-	for k, v := range map[string]int{
+	for k, v := range map[string]int32{
 		"/alive":                 2,
 		"/test":                  1,
 		"/action/once":           1,
@@ -542,10 +544,10 @@ func TestDMH(t *testing.T) {
 		"/action/missing_key":    0,
 		"/action/sig_auth":       1,
 	} {
-		require.Equal(t, v, hitEndpoint[k])
+		require.Equal(t, v, hitEndpoint[k].Load())
 	}
 	// Failing action is retried on every dispatcher tick, exact count depends on timing.
-	require.GreaterOrEqual(t, hitEndpoint["/action/fail"], 1)
+	require.GreaterOrEqual(t, hitEndpoint["/action/fail"].Load(), int32(1))
 
 	// Lets confirm vault secret lock status
 	time.Sleep(3 * time.Second)
@@ -648,6 +650,19 @@ func TestDMH(t *testing.T) {
 	require.Nil(t, err)
 	defer resp.Body.Close()
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+
+	// Lets delete remaining actions, DMH keeps running after this test and would recreate state file.
+	resp, err = authRequest("GET", "http://127.0.0.1:8080/api/action/store", userBearerToken, nil)
+	require.Nil(t, err)
+	defer resp.Body.Close()
+	err = json.NewDecoder(resp.Body).Decode(&actions)
+	require.Nil(t, err)
+	for _, action := range actions {
+		resp, err = authRequest("DELETE", fmt.Sprintf("http://127.0.0.1:8080/api/action/store/%s", action.UUID), userBearerToken, nil)
+		require.Nil(t, err)
+		defer resp.Body.Close()
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+	}
 }
 
 func TestDMHAuthDisabled(t *testing.T) {
@@ -1438,4 +1453,105 @@ func TestDMHPluginConfig(t *testing.T) {
 		require.Nil(t, err)
 		require.Contains(t, string(body), test.expectedErrorText)
 	}
+}
+
+func TestDMHRetryVaultSecretDeletion(t *testing.T) {
+	stateFile := "integration_test_retry_vault_secret_deletion_state.json"
+	vaultFile := "integration_test_retry_vault_secret_deletion_vault.json"
+	configFile := "integration_test_retry_vault_secret_deletion_config.yaml"
+	clientUUID := "retry-vault-secret-deletion-client"
+	actionUUID := "9acc344e-a65b-4675-9723-5664c0e73c76"
+
+	f, err := os.Create(stateFile)
+	defer os.Remove(stateFile)
+	require.Nil(t, err)
+	defer f.Close()
+	_, err = f.WriteString(fmt.Sprintf(`{"last_seen":"2025-03-26T14:55:40.119447+01:00","actions":[{"uuid":"%s","kind":"json_post","data":"YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSAvb2JISGVZS3lEcmlsenlaeUFnbHRDYjJTK1FLSVdLSWkvYjhwSjRXeEg4CmxNT0YrVCtjNUZRWi9HS2d4MFFiN3AwVDlRc0k1eVJsbXBqWHhMRFhTWE0KLS0tIE12NktMSlVGVC9LMlpTRGFjZ2FRVXhpcEJjdmwyUExCL2tGaGJtZFhyc1UKfx25yewZmc6eVeuX7ufIN2vmFR/hXldbY1LW1UwNMH/AqPToZ2ZKTYdqhA7+ZtF8mOyduvsLVX1siaatb0VC4kmGdIr2DiPlVyCbcGNwTgNqjPs5RNkcqQB9DITQPfGdmGRh3OP3t16FFT91zVWDRDRVbFnSEKfeusg33wDHlsd1E99RrVPAK5TpT6wGykDCCW66Xwh8YNYkFb4s2f0PSIsE/r7bxR4mq1VNbBuV0eRo5uz9WAiR7NyH","process_after":1,"comment":"","processed":1,"encryption":{"kind":"X25519","vault_url":"http://127.0.0.1:18094/api/vault/store/%s/%s"}}]}`, actionUUID, clientUUID, actionUUID))
+	require.Nil(t, err)
+
+	f, err = os.Create(vaultFile)
+	defer os.Remove(vaultFile)
+	require.Nil(t, err)
+	defer f.Close()
+	_, err = f.WriteString(fmt.Sprintf(`{"%s":{"last_seen":"2025-03-26T14:55:40.119447+01:00","secrets":{"%s":{"key":"YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBGMDl6R0dQOGQxWUFOS21URENNRklBWVp0R2xMdzM0OGgwTDlOMmJieWxnCnJ4WS9IOUlBYmNvZDNqbm5Ua3d2R2hsemNmL2doQWZ6RjVDS0NUZ0RjTzAKLS0tIEE3UVoyYXh0MjJramFieWZab3Fmc1BSZThISGhkaTVzWmM4L1NQSUlYQ0EKcwoFDL1JXgWw0MQWaoUCRXkZJvghmbKUdDzTkXnsLWKSwvUUOMdHD+of/AUFy7MAuGQ5Pju28/Yfj/w9vAtBPCTC5mmbdTM3/0NLizGH11RZKh2dA2h1LdHRwxLxWvhhO9eBPortK0Tw+Q==","process_after":1,"encryption":{"kind":"X25519"}}}}}`, clientUUID, actionUUID))
+	require.Nil(t, err)
+
+	f, err = os.Create(configFile)
+	defer os.Remove(configFile)
+	require.Nil(t, err)
+	defer f.Close()
+	_, err = f.WriteString(fmt.Sprintf(`
+    components:
+      - dmh
+      - vault
+    auth:
+      enabled: false
+    action:
+      process_unit: second
+    state:
+      file: %s
+    remote_vault:
+      url: http://127.0.0.1:18094
+      client_uuid: %s
+    vault:
+      key: AGE-SECRET-KEY-1GEUMZFAZD42WGZFGATTTJHV4SURK8LU507QVCAKXKJP6UTFMJTCS0E3QJ4
+      file: %s
+    `, stateFile, clientUUID, vaultFile))
+	require.Nil(t, err)
+
+	err = os.Setenv("DMH_CONFIG_FILE", configFile)
+	require.Nil(t, err)
+	defer os.Unsetenv("DMH_CONFIG_FILE")
+
+	oldHTTPPort := api.HTTPPort
+	api.HTTPPort = 18094
+	defer func() { api.HTTPPort = oldHTTPPort }()
+
+	oldGetActionsInterval, oldGetActionsIntervalUnit := getActionsInterval, getActionsIntervalUnit
+	getActionsInterval = 1
+	getActionsIntervalUnit = time.Second
+	defer func() { getActionsInterval, getActionsIntervalUnit = oldGetActionsInterval, oldGetActionsIntervalUnit }()
+
+	oldMetricInitialize := metricInitialize
+	metricInitialize = func(opts *metric.Options) *metric.PromCollector {
+		opts.Registry = prometheus.NewRegistry()
+		return metric.Initialize(opts)
+	}
+	defer func() { metricInitialize = oldMetricInitialize }()
+
+	logBuf := &syncBuffer{}
+	log.SetOutput(logBuf)
+	defer log.SetOutput(os.Stderr)
+
+	var actionRuns atomic.Int32
+	s := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.RequestURI() == "/test" {
+			actionRuns.Add(1)
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	l, err := net.Listen("tcp", "127.0.0.1:9090")
+	require.Nil(t, err)
+	s.Listener = l
+	s.Start()
+	defer s.Close()
+
+	go main()
+	time.Sleep(3 * time.Second)
+
+	resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:18094/api/action/store/%s", actionUUID))
+	require.Nil(t, err)
+	defer resp.Body.Close()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	var action state.EncryptedAction
+	err = json.NewDecoder(resp.Body).Decode(&action)
+	require.Nil(t, err)
+	require.Equal(t, 2, action.Processed)
+
+	resp, err = http.Get(fmt.Sprintf("http://127.0.0.1:18094/api/vault/store/%s/%s", clientUUID, actionUUID))
+	require.Nil(t, err)
+	defer resp.Body.Close()
+	require.Equal(t, http.StatusNotFound, resp.StatusCode)
+
+	require.Equal(t, int32(0), actionRuns.Load())
 }
