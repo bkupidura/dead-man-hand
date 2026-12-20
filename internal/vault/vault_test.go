@@ -32,6 +32,11 @@ func (m *mockCrypt) GetPrivateKey() string {
 	return args.String(0)
 }
 
+func (m *mockCrypt) Kind() string {
+	args := m.Called()
+	return args.String(0)
+}
+
 func TestSecretValidate(t *testing.T) {
 	tests := []struct {
 		inputSecret   *Secret

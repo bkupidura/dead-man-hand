@@ -200,7 +200,9 @@ def lambda_handler(event, context):
                     Item={"clientUUID": client_uuid, "lastSeen": now},
                     ConditionExpression="attribute_not_exists(clientUUID)",
                 )
-            except last_seen_table.meta.client.exceptions.ConditionalCheckFailedException:
+            except (
+                last_seen_table.meta.client.exceptions.ConditionalCheckFailedException
+            ):
                 pass
 
             try:
