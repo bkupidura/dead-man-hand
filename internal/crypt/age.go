@@ -5,15 +5,19 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"strings"
 
 	"filippo.io/age"
 )
 
-const EncryptionKind = "X25519"
+const (
+	hybridKeyPrefix = "AGE-SECRET-KEY-PQ-1"
+	x25519KeyPrefix = "AGE-SECRET-KEY-1"
+)
 
 var (
 	// mocks for tests
-	ageGenerateX25519Identity = age.GenerateX25519Identity
+	ageGenerateHybridIdentity = age.GenerateHybridIdentity
 	ageEncrypt                = age.Encrypt
 	ageDecrypt                = age.Decrypt
 	ioWriteString             = io.WriteString
@@ -25,30 +29,49 @@ type AgeInterface interface {
 	Encrypt(string) (string, error)
 	Decrypt(string) (string, error)
 	GetPrivateKey() string
+	Kind() string
 }
 
 // Age stores age encryption identity.
 type Age struct {
-	identity *age.X25519Identity
+	identity   age.Identity
+	recipient  age.Recipient
+	privateKey string
 }
 
 // NewAge returns new instance of Age.
-// If key is provided, instance will be created from key.
+// If key is empty, new ML-KEM-768 + X25519 identity is generated, otherwise
+// identity is parsed from key (ML-KEM-768 + X25519 or X25519).
 func NewAge(key string) (AgeInterface, error) {
-	var identity *age.X25519Identity
-	var err error
 	if key == "" {
-		identity, err = ageGenerateX25519Identity()
-	} else {
+		generated, err := ageGenerateHybridIdentity()
+		if err != nil {
+			return nil, err
+		}
+		key = generated.String()
+	}
+	var identity age.Identity
+	var err error
+	switch {
+	case strings.HasPrefix(key, hybridKeyPrefix):
+		identity, err = age.ParseHybridIdentity(key)
+	case strings.HasPrefix(key, x25519KeyPrefix):
 		identity, err = age.ParseX25519Identity(key)
+	default:
+		err = fmt.Errorf("unsupported key format")
 	}
 	if err != nil {
 		return nil, err
 	}
+	return &Age{identity: identity, recipient: recipient(identity), privateKey: key}, nil
+}
 
-	return &Age{
-		identity: identity,
-	}, nil
+// recipient returns age recipient (public key) of identity.
+func recipient(identity age.Identity) age.Recipient {
+	if hybrid, ok := identity.(*age.HybridIdentity); ok {
+		return hybrid.Recipient()
+	}
+	return identity.(*age.X25519Identity).Recipient()
 }
 
 // Encrypt encrypts input data.
@@ -59,7 +82,7 @@ func (c *Age) Encrypt(data string) (string, error) {
 		return "", fmt.Errorf("empty data")
 	}
 	out := &bytes.Buffer{}
-	w, err := ageEncrypt(out, c.identity.Recipient())
+	w, err := ageEncrypt(out, c.recipient)
 	if err != nil {
 		return "", err
 	}
@@ -98,5 +121,13 @@ func (c *Age) Decrypt(data string) (string, error) {
 
 // GetPrivateKey returns age private key.
 func (c *Age) GetPrivateKey() string {
-	return c.identity.String()
+	return c.privateKey
+}
+
+// Kind returns encryption kind of the key, mlkem768x25519 (post-quantum) or X25519.
+func (c *Age) Kind() string {
+	if _, ok := c.identity.(*age.HybridIdentity); ok {
+		return "mlkem768x25519"
+	}
+	return "X25519"
 }

@@ -220,7 +220,7 @@ func (v *Vault) AddSecret(clientUUID string, secretUUID string, secret *Secret) 
 	encryptedSecret := &Secret{
 		Key:            encryptedKey,
 		ProcessAfter:   secret.ProcessAfter,
-		EncryptionMeta: EncryptionMeta{Kind: crypt.EncryptionKind},
+		EncryptionMeta: EncryptionMeta{Kind: c.Kind()},
 	}
 
 	v.data[clientUUID].Secrets[secretUUID] = encryptedSecret

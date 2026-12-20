@@ -262,7 +262,7 @@ func (s *State) AddAction(a *Action) error {
 		UUID:      encryptedActionUUID,
 		Processed: 0,
 		EncryptionMeta: EncryptionMeta{
-			Kind:     crypt.EncryptionKind,
+			Kind:     c.Kind(),
 			VaultURL: vaultURL,
 		},
 	}

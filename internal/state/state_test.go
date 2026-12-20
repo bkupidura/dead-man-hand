@@ -36,6 +36,11 @@ func (m *mockCrypt) GetPrivateKey() string {
 	return args.String(0)
 }
 
+func (m *mockCrypt) Kind() string {
+	args := m.Called()
+	return args.String(0)
+}
+
 func TestActionValidate(t *testing.T) {
 	tests := []struct {
 		inputAction   *Action
@@ -592,6 +597,7 @@ func TestAddAction(t *testing.T) {
 			},
 			mockCryptFunc: func(string) (crypt.AgeInterface, error) {
 				c := new(mockCrypt)
+				c.On("Kind").Return("mlkem768x25519")
 				c.On("Encrypt", "test").Return("", fmt.Errorf("mockCrypt error"))
 				return c, nil
 			},
@@ -767,7 +773,7 @@ func TestAddAction(t *testing.T) {
 					},
 					Processed: 0,
 					EncryptionMeta: EncryptionMeta{
-						Kind:     "X25519",
+						Kind:     "mlkem768x25519",
 						VaultURL: "",
 					},
 				},
@@ -780,7 +786,7 @@ func TestAddAction(t *testing.T) {
 					},
 					Processed: 0,
 					EncryptionMeta: EncryptionMeta{
-						Kind:     "X25519",
+						Kind:     "mlkem768x25519",
 						VaultURL: "",
 					},
 				},

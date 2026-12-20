@@ -1143,7 +1143,7 @@ func TestGenAgeKey(t *testing.T) {
 		} else {
 			require.Nil(t, err)
 			require.Contains(t, out, "PrivateKey:")
-			require.Regexp(t, `(?m)PrivateKey:\s*AGE-SECRET-KEY-1`, out)
+			require.Regexp(t, `(?m)PrivateKey:\s*AGE-SECRET-KEY-PQ-1`, out)
 		}
 	}
 }
