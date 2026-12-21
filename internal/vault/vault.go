@@ -89,32 +89,83 @@ func New(opts *Options) (VaultInterface, error) {
 		savePath:          opts.SavePath,
 		secretProcessUnit: opts.SecretProcessUnit,
 	}
-	f, err := os.Open(v.savePath)
+	c, err := cryptNewAge(v.key)
+	if err != nil {
+		return nil, err
+	}
+	data, err := load(v.savePath, c)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			log.Printf("vault file %s does not exist, creating new vault", v.savePath)
 			return v, nil
 		}
-		return nil, fmt.Errorf("unable to open vault file %s: %w", v.savePath, err)
+		return nil, err
+	}
+	v.data = data
+	return v, nil
+}
+
+// RotateKey re-encrypts all secrets stored in vault file with newKey.
+// Vault using the file must be stopped, otherwise it will overwrite rotated file.
+func RotateKey(savePath string, oldKey string, newKey string) error {
+	oldCrypt, err := cryptNewAge(oldKey)
+	if err != nil {
+		return fmt.Errorf("old key is invalid: %w", err)
+	}
+	newCrypt, err := cryptNewAge(newKey)
+	if err != nil {
+		return fmt.Errorf("new key is invalid: %w", err)
+	}
+
+	data, err := load(savePath, oldCrypt)
+	if err != nil {
+		return err
+	}
+
+	for clientUUID, clientData := range data {
+		for secretUUID, secret := range clientData.Secrets {
+			key, err := oldCrypt.Decrypt(secret.Key)
+			if err != nil {
+				return fmt.Errorf("unable to decrypt secret %s/%s: %w", clientUUID, secretUUID, err)
+			}
+			encryptedKey, err := newCrypt.Encrypt(key)
+			if err != nil {
+				return fmt.Errorf("unable to encrypt secret %s/%s: %w", clientUUID, secretUUID, err)
+			}
+			secret.Key = encryptedKey
+			secret.EncryptionMeta.Kind = newCrypt.Kind()
+		}
+	}
+
+	encoded, err := jsonMarshal(data)
+	if err != nil {
+		return fmt.Errorf("unable to encode vault: %w", err)
+	}
+	if err := atomicWrite(savePath, encoded, 0600); err != nil {
+		return fmt.Errorf("unable to save vault: %w", err)
+	}
+	return nil
+}
+
+// load reads vault file and validates that every secret can be decrypted with c.
+func load(savePath string, c crypt.AgeInterface) (map[string]*VaultData, error) {
+	f, err := os.Open(savePath)
+	if err != nil {
+		return nil, fmt.Errorf("unable to open vault file %s: %w", savePath, err)
 	}
 	defer f.Close()
 
 	// Best-effort: chmod can fail on some volumes and must not stop startup.
-	if err := osChmod(v.savePath, 0600); err != nil {
+	if err := osChmod(savePath, 0600); err != nil {
 		log.Printf("unable to change vault file permissions to 600: %s", err)
 	}
 
-	err = json.NewDecoder(f).Decode(&v.data)
-	if err != nil {
+	data := map[string]*VaultData{}
+	if err := json.NewDecoder(f).Decode(&data); err != nil {
 		return nil, err
 	}
 
-	c, err := cryptNewAge(v.key)
-	if err != nil {
-		return nil, err
-	}
-
-	for clientUUID, clientData := range v.data {
+	for clientUUID, clientData := range data {
 		if clientData == nil {
 			return nil, fmt.Errorf("vault.json contains a nil client entry for %s", clientUUID)
 		}
@@ -137,7 +188,7 @@ func New(opts *Options) (VaultInterface, error) {
 		}
 	}
 
-	return v, nil
+	return data, nil
 }
 
 // UpdateLastSeen updates when clientUUID was last seen by vault.
