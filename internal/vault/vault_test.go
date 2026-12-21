@@ -1347,3 +1347,201 @@ func TestNewChmodFailureIsNotFatal(t *testing.T) {
 	_, err := New(&Options{SavePath: path, SecretProcessUnit: time.Hour})
 	require.NoError(t, err)
 }
+
+func TestRotateKey(t *testing.T) {
+	vaultFile := "test_rotate_vault.json"
+	x25519Key := "AGE-SECRET-KEY-1WCXTESPDAL64QQLNE6SEHHSFQVHZ2KV7KR2XCLGQ0UFSUUJXP5AS84HFG0"
+	x25519Key2 := "AGE-SECRET-KEY-1GEUMZFAZD42WGZFGATTTJHV4SURK8LU507QVCAKXKJP6UTFMJTCS0E3QJ4"
+	hybrid, err := crypt.NewAge("")
+	require.NoError(t, err)
+	hybridKey := hybrid.GetPrivateKey()
+	hybrid2, err := crypt.NewAge("")
+	require.NoError(t, err)
+	hybridKey2 := hybrid2.GetPrivateKey()
+	lastSeen, err := time.Parse(time.RFC3339Nano, "2025-03-26T14:55:40.119447+01:00")
+	require.NoError(t, err)
+
+	// encryptVault returns vault file content with secrets (client -> secret -> plaintext) encrypted with key.
+	encryptVault := func(key string, secrets map[string]map[string]string) string {
+		c, err := crypt.NewAge(key)
+		require.NoError(t, err)
+		data := map[string]*VaultData{}
+		for clientUUID, clientSecrets := range secrets {
+			data[clientUUID] = &VaultData{LastSeen: lastSeen, Secrets: map[string]*Secret{}}
+			for secretUUID, plaintext := range clientSecrets {
+				encrypted, err := c.Encrypt(plaintext)
+				require.NoError(t, err)
+				data[clientUUID].Secrets[secretUUID] = &Secret{Key: encrypted, ProcessAfter: 10, EncryptionMeta: EncryptionMeta{Kind: c.Kind()}}
+			}
+		}
+		out, err := json.Marshal(data)
+		require.NoError(t, err)
+		return string(out)
+	}
+	singleSecret := map[string]map[string]string{"testClientUUID": {"testSecret1": "action-private-key"}}
+	multipleSecrets := map[string]map[string]string{
+		"testClientUUID":  {"testSecret1": "action-private-key-1", "testSecret2": "action-private-key-2"},
+		"testClientUUID2": {"testSecret3": "action-private-key-3"},
+	}
+	mockVault := `{"testClientUUID":{"last_seen":"2025-03-26T14:55:40.119447+01:00","secrets":{"testSecret1":{"key":"test","process_after":10}}}}`
+
+	tests := []struct {
+		vaultData             string
+		inputOldKey           string
+		inputNewKey           string
+		mockCrypt             func() *mockCrypt
+		mockJsonMarshal       func(any) ([]byte, error)
+		mockAtomicWrite       func(string, []byte, os.FileMode) error
+		expectedKind          string
+		expectedSecrets       map[string]map[string]string
+		expectedErrorContains string
+	}{
+		{
+			vaultData:       encryptVault(x25519Key, singleSecret),
+			inputOldKey:     x25519Key,
+			inputNewKey:     hybridKey,
+			expectedKind:    "mlkem768x25519",
+			expectedSecrets: singleSecret,
+		},
+		{
+			vaultData:       encryptVault(x25519Key, singleSecret),
+			inputOldKey:     x25519Key,
+			inputNewKey:     x25519Key2,
+			expectedKind:    "X25519",
+			expectedSecrets: singleSecret,
+		},
+		{
+			vaultData:       encryptVault(hybridKey, singleSecret),
+			inputOldKey:     hybridKey,
+			inputNewKey:     hybridKey2,
+			expectedKind:    "mlkem768x25519",
+			expectedSecrets: singleSecret,
+		},
+		{
+			vaultData:       encryptVault(x25519Key, multipleSecrets),
+			inputOldKey:     x25519Key,
+			inputNewKey:     hybridKey,
+			expectedKind:    "mlkem768x25519",
+			expectedSecrets: multipleSecrets,
+		},
+		{
+			inputOldKey:           x25519Key,
+			inputNewKey:           hybridKey,
+			expectedErrorContains: "unable to open vault file",
+		},
+		{
+			vaultData:             encryptVault(x25519Key, singleSecret),
+			inputOldKey:           "invalid",
+			inputNewKey:           hybridKey,
+			expectedErrorContains: "old key is invalid: unsupported key format",
+		},
+		{
+			vaultData:             encryptVault(x25519Key, singleSecret),
+			inputOldKey:           x25519Key,
+			inputNewKey:           "invalid",
+			expectedErrorContains: "new key is invalid: unsupported key format",
+		},
+		{
+			vaultData:   mockVault,
+			inputOldKey: x25519Key,
+			inputNewKey: hybridKey,
+			mockCrypt: func() *mockCrypt {
+				c := &mockCrypt{}
+				c.On("Decrypt", "test").Return("decrypted", nil).Once()
+				c.On("Decrypt", "test").Return("", fmt.Errorf("mockDecrypt error"))
+				return c
+			},
+			expectedErrorContains: "unable to decrypt secret testClientUUID/testSecret1: mockDecrypt error",
+		},
+		{
+			vaultData:   mockVault,
+			inputOldKey: x25519Key,
+			inputNewKey: hybridKey,
+			mockCrypt: func() *mockCrypt {
+				c := &mockCrypt{}
+				c.On("Decrypt", "test").Return("decrypted", nil)
+				c.On("Encrypt", "decrypted").Return("", fmt.Errorf("mockEncrypt error"))
+				return c
+			},
+			expectedErrorContains: "unable to encrypt secret testClientUUID/testSecret1: mockEncrypt error",
+		},
+		{
+			vaultData:             encryptVault(x25519Key, singleSecret),
+			inputOldKey:           x25519Key,
+			inputNewKey:           hybridKey,
+			mockJsonMarshal:       func(any) ([]byte, error) { return nil, fmt.Errorf("mockJsonMarshal error") },
+			expectedErrorContains: "unable to encode vault: mockJsonMarshal error",
+		},
+		{
+			vaultData:             encryptVault(x25519Key, singleSecret),
+			inputOldKey:           x25519Key,
+			inputNewKey:           hybridKey,
+			mockAtomicWrite:       func(string, []byte, os.FileMode) error { return fmt.Errorf("mockAtomicWrite error") },
+			expectedErrorContains: "unable to save vault: mockAtomicWrite error",
+		},
+	}
+	oldAtomicWrite := atomicWrite
+	defer func() {
+		atomicWrite = oldAtomicWrite
+		jsonMarshal = json.Marshal
+		cryptNewAge = crypt.NewAge
+	}()
+	for _, test := range tests {
+		os.Remove(vaultFile)
+		defer os.Remove(vaultFile)
+		if test.vaultData != "" {
+			require.NoError(t, os.WriteFile(vaultFile, []byte(test.vaultData), 0600))
+		}
+
+		cryptNewAge = crypt.NewAge
+		if test.mockCrypt != nil {
+			c := test.mockCrypt()
+			cryptNewAge = func(string) (crypt.AgeInterface, error) { return c, nil }
+		}
+		jsonMarshal = json.Marshal
+		if test.mockJsonMarshal != nil {
+			jsonMarshal = test.mockJsonMarshal
+		}
+		atomicWrite = oldAtomicWrite
+		if test.mockAtomicWrite != nil {
+			atomicWrite = test.mockAtomicWrite
+		}
+
+		err := RotateKey(vaultFile, test.inputOldKey, test.inputNewKey)
+		cryptNewAge = crypt.NewAge
+		jsonMarshal = json.Marshal
+		atomicWrite = oldAtomicWrite
+		if test.expectedErrorContains != "" {
+			require.ErrorContains(t, err, test.expectedErrorContains)
+			if test.vaultData != "" {
+				data, err := os.ReadFile(vaultFile)
+				require.NoError(t, err)
+				require.Equal(t, test.vaultData, string(data))
+			}
+			continue
+		}
+		require.NoError(t, err)
+
+		_, err = New(&Options{Key: test.inputOldKey, SavePath: vaultFile, SecretProcessUnit: time.Second})
+		require.ErrorContains(t, err, "cannot be decrypted with the configured key")
+
+		v, err := New(&Options{Key: test.inputNewKey, SavePath: vaultFile, SecretProcessUnit: time.Second})
+		require.NoError(t, err)
+		c, err := crypt.NewAge(test.inputNewKey)
+		require.NoError(t, err)
+		data := v.(*Vault).data
+		require.Len(t, data, len(test.expectedSecrets))
+		for clientUUID, clientSecrets := range test.expectedSecrets {
+			require.True(t, lastSeen.Equal(data[clientUUID].LastSeen))
+			require.Len(t, data[clientUUID].Secrets, len(clientSecrets))
+			for secretUUID, plaintext := range clientSecrets {
+				secret := data[clientUUID].Secrets[secretUUID]
+				require.Equal(t, 10, secret.ProcessAfter)
+				require.Equal(t, test.expectedKind, secret.EncryptionMeta.Kind)
+				decrypted, err := c.Decrypt(secret.Key)
+				require.NoError(t, err)
+				require.Equal(t, plaintext, decrypted)
+			}
+		}
+	}
+}

@@ -14,6 +14,7 @@ import (
 	"dmh/internal/crypt"
 
 	"dmh/internal/state"
+	"dmh/internal/vault"
 
 	"github.com/urfave/cli/v3"
 	"gopkg.in/yaml.v3"
@@ -34,6 +35,7 @@ var (
 	newBearerToken  = crypt.NewBearerToken
 	newAge          = crypt.NewAge
 	newSignedSecret = crypt.NewSignedURLSecret
+	vaultRotateKey  = vault.RotateKey
 )
 
 const defaultServerAddr = "http://127.0.0.1:8080"
@@ -176,6 +178,31 @@ func createCLI() *cli.Command {
 						Usage:  "Generate a new age key (for vault.key in config)",
 						Action: genAgeKey,
 					},
+					{
+						Name:  "rotate-vault-key",
+						Usage: "Re-encrypt all vault secrets with a new key (vault must be stopped)",
+						Flags: []cli.Flag{
+							&cli.StringFlag{
+								Name:     "file",
+								Aliases:  []string{"f"},
+								Usage:    "Path to vault file (vault.file in config)",
+								Required: true,
+							},
+							&cli.StringFlag{
+								Name:     "old-key",
+								Usage:    "Current vault age private key",
+								Sources:  cli.EnvVars("DMH_VAULT_OLD_KEY"),
+								Required: true,
+							},
+							&cli.StringFlag{
+								Name:     "new-key",
+								Usage:    "New vault age private key",
+								Sources:  cli.EnvVars("DMH_VAULT_NEW_KEY"),
+								Required: true,
+							},
+						},
+						Action: rotateVaultKey,
+					},
 				},
 			},
 		},
@@ -210,6 +237,15 @@ func genAgeKey(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 	fmt.Fprintf(cmd.Writer, "PrivateKey: %s\n", ageInterface.GetPrivateKey())
+	return nil
+}
+
+// rotateVaultKey re-encrypts all secrets in vault file with new key.
+func rotateVaultKey(ctx context.Context, cmd *cli.Command) error {
+	if err := vaultRotateKey(cmd.String("file"), cmd.String("old-key"), cmd.String("new-key")); err != nil {
+		return err
+	}
+	fmt.Fprintln(cmd.Writer, "Vault key rotated successfully, set vault.key in config to the new key")
 	return nil
 }
 func main() {

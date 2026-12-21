@@ -1147,3 +1147,58 @@ func TestGenAgeKey(t *testing.T) {
 		}
 	}
 }
+
+func TestRotateVaultKey(t *testing.T) {
+	tests := []struct {
+		inputArgs      []string
+		inputEnv       map[string]string
+		mockRotateKey  func(string, string, string) error
+		expectedArgs   []string
+		expectedError  string
+		expectedOutput string
+	}{
+		{
+			inputArgs:      []string{"--file", "vault.json", "--old-key", "old", "--new-key", "new"},
+			mockRotateKey:  func(string, string, string) error { return nil },
+			expectedArgs:   []string{"vault.json", "old", "new"},
+			expectedOutput: "Vault key rotated successfully, set vault.key in config to the new key\n",
+		},
+		{
+			inputArgs:      []string{"-f", "vault.json"},
+			inputEnv:       map[string]string{"DMH_VAULT_OLD_KEY": "env-old", "DMH_VAULT_NEW_KEY": "env-new"},
+			mockRotateKey:  func(string, string, string) error { return nil },
+			expectedArgs:   []string{"vault.json", "env-old", "env-new"},
+			expectedOutput: "Vault key rotated successfully, set vault.key in config to the new key\n",
+		},
+		{
+			inputArgs:     []string{"--file", "vault.json", "--old-key", "old", "--new-key", "new"},
+			mockRotateKey: func(string, string, string) error { return fmt.Errorf("rotate failure") },
+			expectedArgs:  []string{"vault.json", "old", "new"},
+			expectedError: "rotate failure",
+		},
+	}
+
+	for _, test := range tests {
+		for k, v := range test.inputEnv {
+			t.Setenv(k, v)
+		}
+
+		var gotArgs []string
+		original := vaultRotateKey
+		defer func() { vaultRotateKey = original }()
+		vaultRotateKey = func(path string, oldKey string, newKey string) error {
+			gotArgs = []string{path, oldKey, newKey}
+			return test.mockRotateKey(path, oldKey, newKey)
+		}
+
+		out, err := captureCLIOutput(t, append([]string{"dmh-cli", "crypt", "rotate-vault-key"}, test.inputArgs...)...)
+
+		require.Equal(t, test.expectedArgs, gotArgs)
+		if test.expectedError != "" {
+			require.EqualError(t, err, test.expectedError)
+		} else {
+			require.NoError(t, err)
+			require.Equal(t, test.expectedOutput, out)
+		}
+	}
+}
