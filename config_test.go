@@ -57,9 +57,9 @@ func TestVaultOptions(t *testing.T) {
 		shouldPanic  bool
 	}{
 		{
-			inputYAML: "vault:\n  key: AGE-SECRET-KEY-1WCXTESPDAL64QQLNE6SEHHSFQVHZ2KV7KR2XCLGQ0UFSUUJXP5AS84HFG0\n  file: vault.json",
+			inputYAML: "vault:\n  key: AGE-SECRET-KEY-PQ-1TLVW9YR4P9PDN56CF3S6DS74GVSHP8972J5LD2SGTRCD2K8VYWDSN5GZC7\n  file: vault.json",
 			expectedOpts: &vault.Options{
-				Key:               "AGE-SECRET-KEY-1WCXTESPDAL64QQLNE6SEHHSFQVHZ2KV7KR2XCLGQ0UFSUUJXP5AS84HFG0",
+				Key:               "AGE-SECRET-KEY-PQ-1TLVW9YR4P9PDN56CF3S6DS74GVSHP8972J5LD2SGTRCD2K8VYWDSN5GZC7",
 				SavePath:          "vault.json",
 				SecretProcessUnit: time.Hour,
 			},
@@ -222,7 +222,7 @@ func TestReadConfig(t *testing.T) {
                                 components:
                                 - vault
                                 vault:
-                                  key: AGE-SECRET-KEY-1WCXTESPDAL64QQLNE6SEHHSFQVHZ2KV7KR2XCLGQ0UFSUUJXP5AS84HFG0
+                                  key: AGE-SECRET-KEY-PQ-1TLVW9YR4P9PDN56CF3S6DS74GVSHP8972J5LD2SGTRCD2K8VYWDSN5GZC7
                                   file: test.json
                                 `)
 				require.Nil(t, err)
@@ -232,7 +232,7 @@ func TestReadConfig(t *testing.T) {
                                 components:
                                 - vault
                                 vault:
-                                  key: AGE-SECRET-KEY-1WCXTESPDAL64QQLNE6SEHHSFQVHZ2KV7KR2XCLGQ0UFSUUJXP5AS84HFG0
+                                  key: AGE-SECRET-KEY-PQ-1TLVW9YR4P9PDN56CF3S6DS74GVSHP8972J5LD2SGTRCD2K8VYWDSN5GZC7
                                   file: test.json
                                 `)
 				k := koanf.New(".")
@@ -251,7 +251,7 @@ func TestReadConfig(t *testing.T) {
                                 - vault
                                 - dmh
                                 vault:
-                                  key: AGE-SECRET-KEY-1WCXTESPDAL64QQLNE6SEHHSFQVHZ2KV7KR2XCLGQ0UFSUUJXP5AS84HFG0
+                                  key: AGE-SECRET-KEY-PQ-1TLVW9YR4P9PDN56CF3S6DS74GVSHP8972J5LD2SGTRCD2K8VYWDSN5GZC7
                                   file: test.json
                                 remote_vault:
                                   client_uuid: test
@@ -267,7 +267,7 @@ func TestReadConfig(t *testing.T) {
                                 - vault
                                 - dmh
                                 vault:
-                                  key: AGE-SECRET-KEY-1WCXTESPDAL64QQLNE6SEHHSFQVHZ2KV7KR2XCLGQ0UFSUUJXP5AS84HFG0
+                                  key: AGE-SECRET-KEY-PQ-1TLVW9YR4P9PDN56CF3S6DS74GVSHP8972J5LD2SGTRCD2K8VYWDSN5GZC7
                                   file: test.json
                                 remote_vault:
                                   client_uuid: test
@@ -310,7 +310,7 @@ func TestReadConfigEnv(t *testing.T) {
 				{
 					"DMH_COMPONENTS":  "vault,",
 					"DMH_VAULT__FILE": "vault.json",
-					"DMH_VAULT__KEY":  "AGE-SECRET-KEY-1WCXTESPDAL64QQLNE6SEHHSFQVHZ2KV7KR2XCLGQ0UFSUUJXP5AS84HFG0",
+					"DMH_VAULT__KEY":  "AGE-SECRET-KEY-PQ-1TLVW9YR4P9PDN56CF3S6DS74GVSHP8972J5LD2SGTRCD2K8VYWDSN5GZC7",
 				},
 			},
 			expectedKoanf: func() *koanf.Koanf {
@@ -320,7 +320,7 @@ func TestReadConfigEnv(t *testing.T) {
                                   - ""
                                 vault:
                                   file: vault.json
-                                  key: AGE-SECRET-KEY-1WCXTESPDAL64QQLNE6SEHHSFQVHZ2KV7KR2XCLGQ0UFSUUJXP5AS84HFG0
+                                  key: AGE-SECRET-KEY-PQ-1TLVW9YR4P9PDN56CF3S6DS74GVSHP8972J5LD2SGTRCD2K8VYWDSN5GZC7
                                 `)
 				k := koanf.New(".")
 				err := k.Load(rawbytes.Provider(b), yaml.Parser())
@@ -362,7 +362,7 @@ func TestReadConfigEnv(t *testing.T) {
 					"DMH_REMOTE_VAULT__URL":         "http://test",
 					"DMH_STATE__FILE":               "state.json",
 					"DMH_VAULT__FILE":               "vault.json",
-					"DMH_VAULT__KEY":                "AGE-SECRET-KEY-1WCXTESPDAL64QQLNE6SEHHSFQVHZ2KV7KR2XCLGQ0UFSUUJXP5AS84HFG0",
+					"DMH_VAULT__KEY":                "AGE-SECRET-KEY-PQ-1TLVW9YR4P9PDN56CF3S6DS74GVSHP8972J5LD2SGTRCD2K8VYWDSN5GZC7",
 				},
 			},
 			expectedKoanf: func() *koanf.Koanf {
@@ -377,7 +377,7 @@ func TestReadConfigEnv(t *testing.T) {
                                   file: state.json
                                 vault:
                                   file: vault.json
-                                  key: AGE-SECRET-KEY-1WCXTESPDAL64QQLNE6SEHHSFQVHZ2KV7KR2XCLGQ0UFSUUJXP5AS84HFG0
+                                  key: AGE-SECRET-KEY-PQ-1TLVW9YR4P9PDN56CF3S6DS74GVSHP8972J5LD2SGTRCD2K8VYWDSN5GZC7
                                 `)
 				k := koanf.New(".")
 				err := k.Load(rawbytes.Provider(b), yaml.Parser())
@@ -390,7 +390,7 @@ func TestReadConfigEnv(t *testing.T) {
 				{
 					"DMH_COMPONENTS":            "vault,",
 					"DMH_VAULT__FILE":           "vault.json",
-					"DMH_VAULT__KEY":            "AGE-SECRET-KEY-1WCXTESPDAL64QQLNE6SEHHSFQVHZ2KV7KR2XCLGQ0UFSUUJXP5AS84HFG0",
+					"DMH_VAULT__KEY":            "AGE-SECRET-KEY-PQ-1TLVW9YR4P9PDN56CF3S6DS74GVSHP8972J5LD2SGTRCD2K8VYWDSN5GZC7",
 					"DMH_AUTH__ANONYMOUS_SCOPE": "healthz,ready",
 				},
 			},
@@ -401,7 +401,7 @@ func TestReadConfigEnv(t *testing.T) {
                                   - ""
                                 vault:
                                   file: vault.json
-                                  key: AGE-SECRET-KEY-1WCXTESPDAL64QQLNE6SEHHSFQVHZ2KV7KR2XCLGQ0UFSUUJXP5AS84HFG0
+                                  key: AGE-SECRET-KEY-PQ-1TLVW9YR4P9PDN56CF3S6DS74GVSHP8972J5LD2SGTRCD2K8VYWDSN5GZC7
                                 auth:
                                   anonymous_scope:
                                     - healthz
@@ -494,7 +494,7 @@ func TestReadConfigMergeEnvFile(t *testing.T) {
         `)
 	require.Nil(t, err)
 
-	err = os.Setenv("DMH_VAULT__KEY", "AGE-SECRET-KEY-1WCXTESPDAL64QQLNE6SEHHSFQVHZ2KV7KR2XCLGQ0UFSUUJXP5AS84HFG0")
+	err = os.Setenv("DMH_VAULT__KEY", "AGE-SECRET-KEY-PQ-1TLVW9YR4P9PDN56CF3S6DS74GVSHP8972J5LD2SGTRCD2K8VYWDSN5GZC7")
 	defer func() {
 		err = os.Unsetenv("DMH_VAULT__KEY")
 		require.Nil(t, err)
@@ -509,7 +509,7 @@ func TestReadConfigMergeEnvFile(t *testing.T) {
                                 - vault
                                 - dmh
                                 vault:
-                                  key: AGE-SECRET-KEY-1WCXTESPDAL64QQLNE6SEHHSFQVHZ2KV7KR2XCLGQ0UFSUUJXP5AS84HFG0
+                                  key: AGE-SECRET-KEY-PQ-1TLVW9YR4P9PDN56CF3S6DS74GVSHP8972J5LD2SGTRCD2K8VYWDSN5GZC7
                                   file: test.json
                                 remote_vault:
                                   client_uuid: test
