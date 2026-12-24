@@ -170,6 +170,9 @@ func New(opts *Options) (StateInterface, error) {
 		if a.EncryptionMeta.VaultURL == "" {
 			return nil, fmt.Errorf("action %s (kind:%s) is missing encryption vault_url", a.UUID, a.Kind)
 		}
+		if a.EncryptionMeta.Kind == "X25519" {
+			log.Printf("action %s (kind:%s) is encrypted with X25519, check https://github.com/bkupidura/dead-man-hand/wiki/Security#use-post-quantum-encryption", a.UUID, a.Kind)
+		}
 	}
 
 	return state, nil
