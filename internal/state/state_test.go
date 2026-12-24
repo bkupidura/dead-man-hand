@@ -710,13 +710,13 @@ func TestAddAction(t *testing.T) {
 					require.Equal(t, "Bearer test-vault-token", r.Header.Get("Authorization"))
 					body, err := io.ReadAll(r.Body)
 					require.Nil(t, err)
-					require.Equal(t, "{\"key\":\"AGE-SECRET-KEY-1CUGTTN4UQCDCFQAY7QM8C4RM4KGE7LN47D5SUU9MQVHEPDPWR04Q5NN5D8\",\"process_after\":10,\"encryption\":{\"kind\":\"\"}}", string(body))
+					require.Equal(t, "{\"key\":\"AGE-SECRET-KEY-PQ-1Z5XZ54D2S77WV9GVECMK6N8C05SHZGPSVYZFTD6Y6VM6SN38F7NQ29SGR4\",\"process_after\":10,\"encryption\":{\"kind\":\"\"}}", string(body))
 					w.WriteHeader(http.StatusCreated)
 				}))
 				return s
 			},
 			mockCryptFunc: func(string) (crypt.AgeInterface, error) {
-				c, err := crypt.NewAge("AGE-SECRET-KEY-1CUGTTN4UQCDCFQAY7QM8C4RM4KGE7LN47D5SUU9MQVHEPDPWR04Q5NN5D8")
+				c, err := crypt.NewAge("AGE-SECRET-KEY-PQ-1Z5XZ54D2S77WV9GVECMK6N8C05SHZGPSVYZFTD6Y6VM6SN38F7NQ29SGR4")
 				require.Nil(t, err)
 				return c, nil
 			},
@@ -730,7 +730,7 @@ func TestAddAction(t *testing.T) {
 					},
 					Processed: 0,
 					EncryptionMeta: EncryptionMeta{
-						Kind:     "X25519",
+						Kind:     "mlkem768x25519",
 						VaultURL: "",
 					},
 				},
@@ -1554,7 +1554,7 @@ func TestDecryptAction(t *testing.T) {
 		{
 			inputActionUUID: "test",
 			inputState: func() *State {
-				c, err := crypt.NewAge("AGE-SECRET-KEY-1CUGTTN4UQCDCFQAY7QM8C4RM4KGE7LN47D5SUU9MQVHEPDPWR04Q5NN5D8")
+				c, err := crypt.NewAge("AGE-SECRET-KEY-PQ-1Z5XZ54D2S77WV9GVECMK6N8C05SHZGPSVYZFTD6Y6VM6SN38F7NQ29SGR4")
 				require.Nil(t, err)
 				encryptedData, err := c.Encrypt(`{"message":"test","destination":["a@a.com","b@com"],"subject":"test2"}`)
 				require.Nil(t, err)
@@ -1568,7 +1568,7 @@ func TestDecryptAction(t *testing.T) {
 					Processed: 0,
 					UUID:      "action-random-uuid",
 					EncryptionMeta: EncryptionMeta{
-						Kind:     "X25519",
+						Kind:     "mlkem768x25519",
 						VaultURL: "",
 					},
 				}
@@ -1590,7 +1590,7 @@ func TestDecryptAction(t *testing.T) {
 		{
 			inputActionUUID: "action-random-uuid",
 			inputState: func() *State {
-				c, err := crypt.NewAge("AGE-SECRET-KEY-1CUGTTN4UQCDCFQAY7QM8C4RM4KGE7LN47D5SUU9MQVHEPDPWR04Q5NN5D8")
+				c, err := crypt.NewAge("AGE-SECRET-KEY-PQ-1Z5XZ54D2S77WV9GVECMK6N8C05SHZGPSVYZFTD6Y6VM6SN38F7NQ29SGR4")
 				require.Nil(t, err)
 				encryptedData, err := c.Encrypt(`{"message":"test","destination":["a@a.com","b@com"],"subject":"test2"}`)
 				require.Nil(t, err)
@@ -1604,7 +1604,7 @@ func TestDecryptAction(t *testing.T) {
 					Processed: 0,
 					UUID:      "action-random-uuid",
 					EncryptionMeta: EncryptionMeta{
-						Kind:     "X25519",
+						Kind:     "mlkem768x25519",
 						VaultURL: "",
 					},
 				}
@@ -1626,7 +1626,7 @@ func TestDecryptAction(t *testing.T) {
 		{
 			inputActionUUID: "action-random-uuid",
 			inputState: func() *State {
-				c, err := crypt.NewAge("AGE-SECRET-KEY-1CUGTTN4UQCDCFQAY7QM8C4RM4KGE7LN47D5SUU9MQVHEPDPWR04Q5NN5D8")
+				c, err := crypt.NewAge("AGE-SECRET-KEY-PQ-1Z5XZ54D2S77WV9GVECMK6N8C05SHZGPSVYZFTD6Y6VM6SN38F7NQ29SGR4")
 				require.Nil(t, err)
 				encryptedData, err := c.Encrypt(`{"message":"test","destination":["a@a.com","b@com"],"subject":"test2"}`)
 				require.Nil(t, err)
@@ -1640,7 +1640,7 @@ func TestDecryptAction(t *testing.T) {
 					Processed: 0,
 					UUID:      "action-random-uuid",
 					EncryptionMeta: EncryptionMeta{
-						Kind:     "X25519",
+						Kind:     "mlkem768x25519",
 						VaultURL: "",
 					},
 				}
@@ -1669,7 +1669,7 @@ func TestDecryptAction(t *testing.T) {
 		{
 			inputActionUUID: "action-random-uuid",
 			inputState: func() *State {
-				c, err := crypt.NewAge("AGE-SECRET-KEY-1CUGTTN4UQCDCFQAY7QM8C4RM4KGE7LN47D5SUU9MQVHEPDPWR04Q5NN5D8")
+				c, err := crypt.NewAge("AGE-SECRET-KEY-PQ-1Z5XZ54D2S77WV9GVECMK6N8C05SHZGPSVYZFTD6Y6VM6SN38F7NQ29SGR4")
 				require.Nil(t, err)
 				encryptedData, err := c.Encrypt(`{"message":"test","destination":["a@a.com","b@com"],"subject":"test2"}`)
 				require.Nil(t, err)
@@ -1683,7 +1683,7 @@ func TestDecryptAction(t *testing.T) {
 					Processed: 0,
 					UUID:      "action-random-uuid",
 					EncryptionMeta: EncryptionMeta{
-						Kind:     "X25519",
+						Kind:     "mlkem768x25519",
 						VaultURL: "",
 					},
 				}
@@ -1713,7 +1713,7 @@ func TestDecryptAction(t *testing.T) {
 		{
 			inputActionUUID: "action-random-uuid",
 			inputState: func() *State {
-				c, err := crypt.NewAge("AGE-SECRET-KEY-1CUGTTN4UQCDCFQAY7QM8C4RM4KGE7LN47D5SUU9MQVHEPDPWR04Q5NN5D8")
+				c, err := crypt.NewAge("AGE-SECRET-KEY-PQ-1Z5XZ54D2S77WV9GVECMK6N8C05SHZGPSVYZFTD6Y6VM6SN38F7NQ29SGR4")
 				require.Nil(t, err)
 				encryptedData, err := c.Encrypt(`{"message":"test","destination":["a@a.com","b@com"],"subject":"test2"}`)
 				require.Nil(t, err)
@@ -1727,7 +1727,7 @@ func TestDecryptAction(t *testing.T) {
 					Processed: 0,
 					UUID:      "action-random-uuid",
 					EncryptionMeta: EncryptionMeta{
-						Kind:     "X25519",
+						Kind:     "mlkem768x25519",
 						VaultURL: "",
 					},
 				}
@@ -1748,7 +1748,7 @@ func TestDecryptAction(t *testing.T) {
 				s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					require.Equal(t, "/api/vault/store/client-random-uuid/action-random-uuid", r.URL.Path)
 					w.WriteHeader(http.StatusOK)
-					w.Write([]byte(`{"key": "AGE-SECRET-KEY-1CUGTTN4UQCDCFQAY7QM8C4RM4KGE7LN47D5SUU9MQVHEPDPWR04Q5NN5D8", "process_after": 10}`))
+					w.Write([]byte(`{"key": "AGE-SECRET-KEY-PQ-1Z5XZ54D2S77WV9GVECMK6N8C05SHZGPSVYZFTD6Y6VM6SN38F7NQ29SGR4", "process_after": 10}`))
 				}))
 				return s
 			},
@@ -1760,7 +1760,7 @@ func TestDecryptAction(t *testing.T) {
 		{
 			inputActionUUID: "action-random-uuid",
 			inputState: func() *State {
-				c, err := crypt.NewAge("AGE-SECRET-KEY-1CUGTTN4UQCDCFQAY7QM8C4RM4KGE7LN47D5SUU9MQVHEPDPWR04Q5NN5D8")
+				c, err := crypt.NewAge("AGE-SECRET-KEY-PQ-1Z5XZ54D2S77WV9GVECMK6N8C05SHZGPSVYZFTD6Y6VM6SN38F7NQ29SGR4")
 				require.Nil(t, err)
 				encryptedData, err := c.Encrypt(`{"message":"test","destination":["a@a.com","b@com"],"subject":"test2"}`)
 				require.Nil(t, err)
@@ -1774,7 +1774,7 @@ func TestDecryptAction(t *testing.T) {
 					Processed: 0,
 					UUID:      "action-random-uuid",
 					EncryptionMeta: EncryptionMeta{
-						Kind:     "X25519",
+						Kind:     "mlkem768x25519",
 						VaultURL: "",
 					},
 				}
@@ -1795,7 +1795,7 @@ func TestDecryptAction(t *testing.T) {
 				s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					require.Equal(t, "/api/vault/store/client-random-uuid/action-random-uuid", r.URL.Path)
 					w.WriteHeader(http.StatusOK)
-					w.Write([]byte(`{"key": "AGE-SECRET-KEY-1WCXTESPDAL64QQLNE6SEHHSFQVHZ2KV7KR2XCLGQ0UFSUUJXP5AS84HFG0", "process_after": 10}`))
+					w.Write([]byte(`{"key": "AGE-SECRET-KEY-PQ-1TLVW9YR4P9PDN56CF3S6DS74GVSHP8972J5LD2SGTRCD2K8VYWDSN5GZC7", "process_after": 10}`))
 				}))
 				return s
 			},
@@ -1804,7 +1804,7 @@ func TestDecryptAction(t *testing.T) {
 		{
 			inputActionUUID: "action-random-uuid",
 			inputState: func() *State {
-				c, err := crypt.NewAge("AGE-SECRET-KEY-1CUGTTN4UQCDCFQAY7QM8C4RM4KGE7LN47D5SUU9MQVHEPDPWR04Q5NN5D8")
+				c, err := crypt.NewAge("AGE-SECRET-KEY-PQ-1Z5XZ54D2S77WV9GVECMK6N8C05SHZGPSVYZFTD6Y6VM6SN38F7NQ29SGR4")
 				require.Nil(t, err)
 				encryptedData, err := c.Encrypt(`{"message":"test","destination":["a@a.com","b@com"],"subject":"test2"}`)
 				require.Nil(t, err)
@@ -1819,7 +1819,7 @@ func TestDecryptAction(t *testing.T) {
 					Processed: 0,
 					UUID:      "action-random-uuid",
 					EncryptionMeta: EncryptionMeta{
-						Kind:     "X25519",
+						Kind:     "mlkem768x25519",
 						VaultURL: "",
 					},
 				}
@@ -1840,7 +1840,7 @@ func TestDecryptAction(t *testing.T) {
 				s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					require.Equal(t, "/api/vault/store/client-random-uuid/action-random-uuid", r.URL.Path)
 					w.WriteHeader(http.StatusOK)
-					w.Write([]byte(`{"key": "AGE-SECRET-KEY-1CUGTTN4UQCDCFQAY7QM8C4RM4KGE7LN47D5SUU9MQVHEPDPWR04Q5NN5D8", "process_after": 10}`))
+					w.Write([]byte(`{"key": "AGE-SECRET-KEY-PQ-1Z5XZ54D2S77WV9GVECMK6N8C05SHZGPSVYZFTD6Y6VM6SN38F7NQ29SGR4", "process_after": 10}`))
 				}))
 				return s
 			},

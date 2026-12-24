@@ -337,7 +337,7 @@ func TestComponentsErrors(t *testing.T) {
                  client_uuid: uuid
                vault:
                  file: test2.yaml
-                 key: AGE-SECRET-KEY-1WCXTESPDAL64QQLNE6SEHHSFQVHZ2KV7KR2XCLGQ0UFSUUJXP5AS84HFG0
+                 key: AGE-SECRET-KEY-PQ-1TLVW9YR4P9PDN56CF3S6DS74GVSHP8972J5LD2SGTRCD2K8VYWDSN5GZC7
              `)
 	require.Nil(t, err)
 	err = os.Setenv("DMH_CONFIG_FILE", "TestDMHComponentErrors.yaml")
