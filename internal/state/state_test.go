@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -87,6 +88,7 @@ func TestNew(t *testing.T) {
 	tests := []struct {
 		inputOptions          *Options
 		expectedErrorContains string
+		expectedLog           string
 		expectedState         func() StateInterface
 		statePathFunc         func()
 	}{
@@ -181,6 +183,50 @@ func TestNew(t *testing.T) {
 				require.Nil(t, err)
 				defer f.Close()
 				_, err = f.WriteString(`{"last_seen":"2025-03-26T14:55:40.119447+01:00","actions":[{"uuid":"9acc344e-a65b-4675-9723-5664c0e73c76","kind":"mail","data":"some-encrypted-content","process_after":10,"comment":"","processed":0,"encryption":{"vault_url":"https://dmh-vault.com/endpoint"}},{"uuid":"7df7c024-d0a8-4183-83fa-373ea4a7735a","kind":"mail","data":"some-encrypted-content2","process_after":10,"comment":"test","processed":1,"encryption":{"vault_url":"https://dmh-vault.com/endpoint"}}]}`)
+				require.Nil(t, err)
+			},
+		},
+		{
+			inputOptions: &Options{
+				VaultURL:        "https://dmh-vault.com/endpoint",
+				VaultClientUUID: "random-uuid",
+				SavePath:        "test_state.json",
+			},
+			expectedLog: "action 7df7c024-d0a8-4183-83fa-373ea4a7735a (kind:mail) is encrypted with X25519, check https://github.com/bkupidura/dead-man-hand/wiki/Security#use-post-quantum-encryption",
+			expectedState: func() StateInterface {
+				mockTime, err := time.Parse("2006-01-02T15:04:05.999999-07:00", "2025-03-26T14:55:40.119447+01:00")
+				require.Nil(t, err)
+				return &State{
+					data: &data{
+						LastSeen: mockTime,
+						Actions: []*EncryptedAction{
+							{
+								Action: Action{
+									Kind:         "mail",
+									ProcessAfter: 10,
+									Data:         "some-encrypted-content",
+								},
+								UUID:           "9acc344e-a65b-4675-9723-5664c0e73c76",
+								EncryptionMeta: EncryptionMeta{Kind: "mlkem768x25519", VaultURL: "https://dmh-vault.com/endpoint"},
+							},
+							{
+								Action: Action{
+									Kind:         "mail",
+									ProcessAfter: 10,
+									Data:         "some-encrypted-content2",
+								},
+								UUID:           "7df7c024-d0a8-4183-83fa-373ea4a7735a",
+								EncryptionMeta: EncryptionMeta{Kind: "X25519", VaultURL: "https://dmh-vault.com/endpoint"},
+							},
+						},
+					},
+				}
+			},
+			statePathFunc: func() {
+				f, err := os.Create("test_state.json")
+				require.Nil(t, err)
+				defer f.Close()
+				_, err = f.WriteString(`{"last_seen":"2025-03-26T14:55:40.119447+01:00","actions":[{"uuid":"9acc344e-a65b-4675-9723-5664c0e73c76","kind":"mail","data":"some-encrypted-content","process_after":10,"encryption":{"kind":"mlkem768x25519","vault_url":"https://dmh-vault.com/endpoint"}},{"uuid":"7df7c024-d0a8-4183-83fa-373ea4a7735a","kind":"mail","data":"some-encrypted-content2","process_after":10,"encryption":{"kind":"X25519","vault_url":"https://dmh-vault.com/endpoint"}}]}`)
 				require.Nil(t, err)
 			},
 		},
@@ -291,6 +337,9 @@ func TestNew(t *testing.T) {
 		test.statePathFunc()
 		defer os.Remove("test_state.json")
 		defer os.Remove("test_blocker")
+		logBuf := &bytes.Buffer{}
+		log.SetOutput(logBuf)
+		defer log.SetOutput(os.Stderr)
 
 		s, err := New(test.inputOptions)
 
@@ -298,6 +347,11 @@ func TestNew(t *testing.T) {
 			require.NoError(t, err)
 		} else {
 			require.ErrorContains(t, err, test.expectedErrorContains)
+		}
+		if test.expectedLog == "" {
+			require.NotContains(t, logBuf.String(), "post-quantum")
+		} else {
+			require.Contains(t, logBuf.String(), test.expectedLog)
 		}
 
 		if err != nil {
