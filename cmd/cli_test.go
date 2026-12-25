@@ -696,7 +696,7 @@ func TestCreateCLI(t *testing.T) {
 	for _, c := range cmd.Commands {
 		cmdNames = append(cmdNames, c.Name)
 	}
-	require.ElementsMatch(t, []string{"alive", "action", "crypt"}, cmdNames)
+	require.ElementsMatch(t, []string{"alive", "action", "crypt", "vault"}, cmdNames)
 }
 
 func TestRun(t *testing.T) {
@@ -1191,7 +1191,56 @@ func TestRotateVaultKey(t *testing.T) {
 			return test.mockRotateKey(path, oldKey, newKey)
 		}
 
-		out, err := captureCLIOutput(t, append([]string{"dmh-cli", "crypt", "rotate-vault-key"}, test.inputArgs...)...)
+		out, err := captureCLIOutput(t, append([]string{"dmh-cli", "vault", "rotate-key"}, test.inputArgs...)...)
+
+		require.Equal(t, test.expectedArgs, gotArgs)
+		if test.expectedError != "" {
+			require.EqualError(t, err, test.expectedError)
+		} else {
+			require.NoError(t, err)
+			require.Equal(t, test.expectedOutput, out)
+		}
+	}
+}
+
+func TestPurgeVaultSecrets(t *testing.T) {
+	tests := []struct {
+		inputArgs        []string
+		mockPurgeSecrets func(string, string, []string) error
+		expectedArgs     []any
+		expectedError    string
+		expectedOutput   string
+	}{
+		{
+			inputArgs:        []string{"--file", "vault.json", "--client-uuid", "client", "--uuid", "secret1"},
+			mockPurgeSecrets: func(string, string, []string) error { return nil },
+			expectedArgs:     []any{"vault.json", "client", []string{"secret1"}},
+			expectedOutput:   "Vault secrets purged successfully\n",
+		},
+		{
+			inputArgs:        []string{"-f", "vault.json", "--client-uuid", "client", "--uuid", "secret1", "--uuid", "secret2"},
+			mockPurgeSecrets: func(string, string, []string) error { return nil },
+			expectedArgs:     []any{"vault.json", "client", []string{"secret1", "secret2"}},
+			expectedOutput:   "Vault secrets purged successfully\n",
+		},
+		{
+			inputArgs:        []string{"--file", "vault.json", "--client-uuid", "client", "--uuid", "secret1"},
+			mockPurgeSecrets: func(string, string, []string) error { return fmt.Errorf("purge failure") },
+			expectedArgs:     []any{"vault.json", "client", []string{"secret1"}},
+			expectedError:    "purge failure",
+		},
+	}
+
+	for _, test := range tests {
+		var gotArgs []any
+		original := vaultPurgeSecrets
+		defer func() { vaultPurgeSecrets = original }()
+		vaultPurgeSecrets = func(path string, clientUUID string, secretUUIDs []string) error {
+			gotArgs = []any{path, clientUUID, secretUUIDs}
+			return test.mockPurgeSecrets(path, clientUUID, secretUUIDs)
+		}
+
+		out, err := captureCLIOutput(t, append([]string{"dmh-cli", "vault", "purge-secret"}, test.inputArgs...)...)
 
 		require.Equal(t, test.expectedArgs, gotArgs)
 		if test.expectedError != "" {
