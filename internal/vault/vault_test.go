@@ -416,6 +416,9 @@ func TestWrite(t *testing.T) {
 		fileData, err := os.ReadFile(vaultFile)
 		require.NoError(t, err)
 		require.Equal(t, test.expectedData, string(fileData))
+		info, err := os.Stat(vaultFile)
+		require.NoError(t, err)
+		require.Equal(t, os.FileMode(0600), info.Mode().Perm())
 	}
 }
 
@@ -1253,21 +1256,50 @@ func TestDeleteSecret(t *testing.T) {
 }
 
 func TestSave(t *testing.T) {
+	vaultFile := "test_save_vault.json"
+	tests := []struct {
+		mockAtomicWrite func(string, []byte, os.FileMode) error
+		expectedData    string
+		expectedPanic   string
+	}{
+		{
+			expectedData: `{}`,
+		},
+		{
+			mockAtomicWrite: func(string, []byte, os.FileMode) error { return fmt.Errorf("mockAtomicWrite error") },
+			expectedPanic:   "unable to save vault: mockAtomicWrite error",
+		},
+	}
 	oldAtomicWrite := atomicWrite
 	oldLogFatalf := logFatalf
 	defer func() {
 		atomicWrite = oldAtomicWrite
 		logFatalf = oldLogFatalf
 	}()
-	atomicWrite = func(string, []byte, os.FileMode) error { return fmt.Errorf("mockAtomicWrite error") }
 	logFatalf = func(format string, args ...any) { panic(fmt.Sprintf(format, args...)) }
+	for _, test := range tests {
+		os.Remove(vaultFile)
+		defer os.Remove(vaultFile)
 
-	v := &Vault{
-		data:     map[string]*VaultData{},
-		savePath: "test_vault.json",
+		atomicWrite = oldAtomicWrite
+		if test.mockAtomicWrite != nil {
+			atomicWrite = test.mockAtomicWrite
+		}
+
+		v := &Vault{
+			data:     map[string]*VaultData{},
+			savePath: vaultFile,
+		}
+
+		if test.expectedPanic != "" {
+			require.PanicsWithValue(t, test.expectedPanic, v.save)
+			continue
+		}
+		require.NotPanics(t, v.save)
+		fileData, err := os.ReadFile(vaultFile)
+		require.NoError(t, err)
+		require.Equal(t, test.expectedData, string(fileData))
 	}
-
-	require.PanicsWithValue(t, "unable to save vault: mockAtomicWrite error", v.save)
 }
 
 func TestAtomicWriteUsesRestrictivePermissions(t *testing.T) {
