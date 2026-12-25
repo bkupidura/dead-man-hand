@@ -4,6 +4,8 @@
 package main
 
 import (
+	"bytes"
+	"log"
 	"os"
 	"testing"
 	"time"
@@ -118,6 +120,7 @@ func TestReadConfig(t *testing.T) {
 		configFunc    func(string)
 		shouldPanic   bool
 		expectedKoanf func() *koanf.Koanf
+		expectedLog   string
 	}{
 		{
 			configFunc:  func(string) {},
@@ -187,7 +190,7 @@ func TestReadConfig(t *testing.T) {
 				_, err = f.WriteString(`
                                 components:
                                 - dmh
-                                - unknown
+                                - valut
                                 state:
                                   file: test.json
                                 remote_vault:
@@ -200,7 +203,7 @@ func TestReadConfig(t *testing.T) {
 				b := []byte(`
                                 components:
                                 - dmh
-                                - unknown
+                                - valut
                                 remote_vault:
                                   client_uuid: test
                                   url: http://test
@@ -212,6 +215,7 @@ func TestReadConfig(t *testing.T) {
 				require.Nil(t, err)
 				return k
 			},
+			expectedLog: "unknown component valut enabled, supported components: dmh, vault",
 		},
 		{
 			configFunc: func(configFile string) {
@@ -280,6 +284,7 @@ func TestReadConfig(t *testing.T) {
 				require.Nil(t, err)
 				return k
 			},
+			expectedLog: "dmh and vault component enabled, check https://github.com/bkupidura/dead-man-hand/wiki/Security#run-dmh-and-vault-on-different-servers--locations",
 		},
 	}
 	for _, test := range tests {
@@ -292,9 +297,18 @@ func TestReadConfig(t *testing.T) {
 				readConfig(configFile)
 			})
 		} else {
+			logBuf := &bytes.Buffer{}
+			log.SetOutput(logBuf)
 			k := readConfig(configFile)
+			log.SetOutput(os.Stderr)
+
 			expectedK := test.expectedKoanf()
 			require.Equal(t, expectedK, k)
+			if test.expectedLog == "" {
+				require.Empty(t, logBuf.String())
+			} else {
+				require.Contains(t, logBuf.String(), test.expectedLog)
+			}
 		}
 	}
 }
