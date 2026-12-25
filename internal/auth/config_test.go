@@ -33,7 +33,7 @@ func TestConfigValidate(t *testing.T) {
 		},
 		{
 			inputConfig:   Config{Enabled: true},
-			expectedError: "bearer: auth.bearer.token is not configured, generate token with dmh-cli auth generate-bearer",
+			expectedError: "bearer: auth.bearer.token is not configured, generate token with dmh-cli crypt generate-bearer",
 		},
 		{
 			inputConfig: Config{
@@ -89,7 +89,7 @@ func TestBearerValidate(t *testing.T) {
 	}{
 		{
 			inputConfig:   BearerConfig{},
-			expectedError: "auth.bearer.token is not configured, generate token with dmh-cli auth generate-bearer",
+			expectedError: "auth.bearer.token is not configured, generate token with dmh-cli crypt generate-bearer",
 		},
 		{
 			inputConfig: BearerConfig{

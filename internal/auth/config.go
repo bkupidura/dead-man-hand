@@ -93,7 +93,7 @@ func (s *SignedURLConfig) Validate() error {
 // Validate checks BearerConfig.
 func (b *BearerConfig) Validate() error {
 	if len(b.Tokens) == 0 {
-		return fmt.Errorf("auth.bearer.token is not configured, generate token with dmh-cli auth generate-bearer")
+		return fmt.Errorf("auth.bearer.token is not configured, generate token with dmh-cli crypt generate-bearer")
 	}
 
 	seenName := map[string]bool{}
