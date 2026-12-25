@@ -280,8 +280,16 @@ func TestExecConfigValidate(t *testing.T) {
 			expectedConfig: ExecConfig{AllowedPaths: []string{"/usr/local/bin/script.sh"}, MaxTimeout: 300},
 		},
 		{
+			inputConfig:    ExecConfig{DeniedPaths: []string{"/bin/sh"}},
+			expectedConfig: ExecConfig{DeniedPaths: []string{"/bin/sh"}, MaxTimeout: 300},
+		},
+		{
 			inputConfig:    ExecConfig{AllowedPaths: []string{"/usr/local/bin/script.sh"}, MaxTimeout: 600},
 			expectedConfig: ExecConfig{AllowedPaths: []string{"/usr/local/bin/script.sh"}, MaxTimeout: 600},
+		},
+		{
+			inputConfig:    ExecConfig{AllowedPaths: []string{"/usr/local/bin/script.sh"}, MaxTimeout: -1},
+			expectedConfig: ExecConfig{AllowedPaths: []string{"/usr/local/bin/script.sh"}, MaxTimeout: 300},
 		},
 	}
 	for _, test := range tests {
@@ -294,7 +302,9 @@ func TestExecConfigValidate(t *testing.T) {
 
 		require.Equal(t, test.expectedError, err)
 		require.Equal(t, test.expectedConfig, test.inputConfig)
-		if test.expectedLogContains != "" {
+		if test.expectedLogContains == "" {
+			require.NotContains(t, buf.String(), "has no allowed_paths or denied_paths")
+		} else {
 			require.Contains(t, buf.String(), test.expectedLogContains)
 		}
 	}

@@ -4,6 +4,8 @@
 package main
 
 import (
+	"bytes"
+	"log"
 	"os"
 	"testing"
 	"time"
@@ -116,12 +118,13 @@ func TestProcessUnit(t *testing.T) {
 func TestReadConfig(t *testing.T) {
 	tests := []struct {
 		configFunc    func(string)
-		shouldPanic   bool
+		expectedPanic string
 		expectedKoanf func() *koanf.Koanf
+		expectedLog   string
 	}{
 		{
-			configFunc:  func(string) {},
-			shouldPanic: true,
+			configFunc:    func(string) {},
+			expectedPanic: "error loading config test_config.yaml: open test_config.yaml: no such file or directory",
 		},
 		{
 			configFunc: func(configFile string) {
@@ -133,7 +136,7 @@ func TestReadConfig(t *testing.T) {
                                 `)
 				require.Nil(t, err)
 			},
-			shouldPanic: true,
+			expectedPanic: "required config key components is not defined",
 		},
 		{
 			configFunc: func(configFile string) {
@@ -145,7 +148,7 @@ func TestReadConfig(t *testing.T) {
                                 `)
 				require.Nil(t, err)
 			},
-			shouldPanic: true,
+			expectedPanic: "required config key components cant be empty",
 		},
 		{
 			configFunc: func(configFile string) {
@@ -187,7 +190,7 @@ func TestReadConfig(t *testing.T) {
 				_, err = f.WriteString(`
                                 components:
                                 - dmh
-                                - unknown
+                                - valut
                                 state:
                                   file: test.json
                                 remote_vault:
@@ -200,7 +203,7 @@ func TestReadConfig(t *testing.T) {
 				b := []byte(`
                                 components:
                                 - dmh
-                                - unknown
+                                - valut
                                 remote_vault:
                                   client_uuid: test
                                   url: http://test
@@ -212,6 +215,7 @@ func TestReadConfig(t *testing.T) {
 				require.Nil(t, err)
 				return k
 			},
+			expectedLog: "unknown component valut enabled, supported components: dmh, vault",
 		},
 		{
 			configFunc: func(configFile string) {
@@ -280,6 +284,7 @@ func TestReadConfig(t *testing.T) {
 				require.Nil(t, err)
 				return k
 			},
+			expectedLog: "dmh and vault component enabled, check https://github.com/bkupidura/dead-man-hand/wiki/Security#run-dmh-and-vault-on-different-servers--locations",
 		},
 	}
 	for _, test := range tests {
@@ -287,14 +292,23 @@ func TestReadConfig(t *testing.T) {
 		os.Remove(configFile)
 		test.configFunc(configFile)
 		defer os.Remove(configFile)
-		if test.shouldPanic {
-			require.Panics(t, func() {
+		if test.expectedPanic != "" {
+			require.PanicsWithValue(t, test.expectedPanic, func() {
 				readConfig(configFile)
 			})
 		} else {
+			logBuf := &bytes.Buffer{}
+			log.SetOutput(logBuf)
 			k := readConfig(configFile)
+			log.SetOutput(os.Stderr)
+
 			expectedK := test.expectedKoanf()
 			require.Equal(t, expectedK, k)
+			if test.expectedLog == "" {
+				require.Empty(t, logBuf.String())
+			} else {
+				require.Contains(t, logBuf.String(), test.expectedLog)
+			}
 		}
 	}
 }
@@ -302,7 +316,6 @@ func TestReadConfig(t *testing.T) {
 func TestReadConfigEnv(t *testing.T) {
 	tests := []struct {
 		inputEnv      []map[string]string
-		shouldPanic   bool
 		expectedKoanf func() *koanf.Koanf
 	}{
 		{
@@ -450,21 +463,15 @@ func TestReadConfigEnv(t *testing.T) {
 				require.Nil(t, err)
 			}
 		}
-		if test.shouldPanic {
-			require.Panics(t, func() {
-				readConfig(configFile)
-			})
-		} else {
-			k := readConfig(configFile)
-			marshaledK, err := k.Marshal(yaml.Parser())
-			require.Nil(t, err)
+		k := readConfig(configFile)
+		marshaledK, err := k.Marshal(yaml.Parser())
+		require.Nil(t, err)
 
-			expectedK := test.expectedKoanf()
-			marshaledExpectedK, err := expectedK.Marshal(yaml.Parser())
-			require.Nil(t, err)
+		expectedK := test.expectedKoanf()
+		marshaledExpectedK, err := expectedK.Marshal(yaml.Parser())
+		require.Nil(t, err)
 
-			require.Equal(t, marshaledExpectedK, marshaledK)
-		}
+		require.Equal(t, marshaledExpectedK, marshaledK)
 		for _, e := range test.inputEnv {
 			for k := range e {
 				err := os.Unsetenv(k)
@@ -531,7 +538,7 @@ func TestReadConfigMergeEnvFile(t *testing.T) {
 func TestGetAuthConfig(t *testing.T) {
 	tests := []struct {
 		koanfFunc      func() *koanf.Koanf
-		shouldPanic    bool
+		expectedPanic  string
 		expectedConfig auth.Config
 	}{
 		{
@@ -544,7 +551,7 @@ func TestGetAuthConfig(t *testing.T) {
 				require.Nil(t, err)
 				return k
 			},
-			shouldPanic: true,
+			expectedPanic: "invalid auth config: bearer: auth.bearer.token is not configured, generate token with dmh-cli crypt generate-bearer",
 		},
 		{
 			koanfFunc: func() *koanf.Koanf {
@@ -557,7 +564,7 @@ func TestGetAuthConfig(t *testing.T) {
 				require.Nil(t, err)
 				return k
 			},
-			shouldPanic: true,
+			expectedPanic: "invalid auth config: bearer: auth.bearer.token is not configured, generate token with dmh-cli crypt generate-bearer",
 		},
 		{
 			koanfFunc: func() *koanf.Koanf {
@@ -621,13 +628,13 @@ func TestGetAuthConfig(t *testing.T) {
 				require.Nil(t, err)
 				return k
 			},
-			shouldPanic: true,
+			expectedPanic: "unable to unmarshal config: decoding failed due to the following error(s):\n\n'bearer.token[0]' expected a map or struct, got \"int\"",
 		},
 	}
 	for _, test := range tests {
 		k := test.koanfFunc()
-		if test.shouldPanic {
-			require.Panics(t, func() {
+		if test.expectedPanic != "" {
+			require.PanicsWithValue(t, test.expectedPanic, func() {
 				getAuthConfig(k)
 			})
 		} else {
@@ -643,7 +650,7 @@ func TestGetAuthConfig(t *testing.T) {
 func TestGetBulkSMSConfig(t *testing.T) {
 	tests := []struct {
 		koanfFunc      func() *koanf.Koanf
-		shouldPanic    bool
+		expectedPanic  string
 		expectedConfig execute.BulkSMSConfig
 	}{
 		{
@@ -659,7 +666,7 @@ func TestGetBulkSMSConfig(t *testing.T) {
 				require.Nil(t, err)
 				return k
 			},
-			shouldPanic: true,
+			expectedPanic: "unable to unmarshal config: decoding failed due to the following error(s):\n\n'token' expected a map or struct, got \"int\"",
 		},
 		{
 			koanfFunc: func() *koanf.Koanf {
@@ -718,13 +725,13 @@ func TestGetBulkSMSConfig(t *testing.T) {
 				require.Nil(t, err)
 				return k
 			},
-			shouldPanic: true,
+			expectedPanic: "invalid execute.plugin.bulksms config: config token id and secret must be provided",
 		},
 	}
 	for _, test := range tests {
 		k := test.koanfFunc()
-		if test.shouldPanic {
-			require.Panics(t, func() {
+		if test.expectedPanic != "" {
+			require.PanicsWithValue(t, test.expectedPanic, func() {
 				getBulkSMSConfig(k)
 			})
 		} else {
@@ -737,7 +744,7 @@ func TestGetBulkSMSConfig(t *testing.T) {
 func TestGetMailConfig(t *testing.T) {
 	tests := []struct {
 		koanfFunc      func() *koanf.Koanf
-		shouldPanic    bool
+		expectedPanic  string
 		expectedConfig execute.MailConfig
 	}{
 		{
@@ -770,7 +777,7 @@ func TestGetMailConfig(t *testing.T) {
 				require.Nil(t, err)
 				return k
 			},
-			shouldPanic: true,
+			expectedPanic: "unable to unmarshal config: decoding failed due to the following error(s):\n\n'tls_insecure' expected type 'bool', got unconvertible type '[]interface {}'",
 		},
 		{
 			koanfFunc: func() *koanf.Koanf {
@@ -811,22 +818,15 @@ func TestGetMailConfig(t *testing.T) {
 				require.Nil(t, err)
 				return k
 			},
-			shouldPanic: true,
+			expectedPanic: "invalid execute.plugin.mail config: from must be a valid address mail: missing '@' or angle-addr",
 		},
 	}
 	for _, test := range tests {
 		k := test.koanfFunc()
-		if test.shouldPanic {
-			didPanic := false
-			func() {
-				defer func() {
-					if r := recover(); r != nil {
-						didPanic = true
-					}
-				}()
+		if test.expectedPanic != "" {
+			require.PanicsWithValue(t, test.expectedPanic, func() {
 				getMailConfig(k)
-			}()
-			require.True(t, didPanic, "expected panic but did not get one")
+			})
 		} else {
 			config := getMailConfig(k)
 			require.Equal(t, test.expectedConfig, config)
@@ -837,7 +837,7 @@ func TestGetMailConfig(t *testing.T) {
 func TestGetExecConfig(t *testing.T) {
 	tests := []struct {
 		koanfFunc      func() *koanf.Koanf
-		shouldPanic    bool
+		expectedPanic  string
 		expectedConfig execute.ExecConfig
 	}{
 		{
@@ -854,7 +854,7 @@ func TestGetExecConfig(t *testing.T) {
 				require.Nil(t, err)
 				return k
 			},
-			shouldPanic: true,
+			expectedPanic: "unable to unmarshal config: decoding failed due to the following error(s):\n\n'allowed_paths[0]' expected type 'string', got unconvertible type 'map[string]interface {}'",
 		},
 		{
 			koanfFunc: func() *koanf.Koanf {
@@ -942,13 +942,13 @@ func TestGetExecConfig(t *testing.T) {
 				require.Nil(t, err)
 				return k
 			},
-			shouldPanic: true,
+			expectedPanic: "invalid execute.plugin.exec config: allowed_paths entries must be absolute paths",
 		},
 	}
 	for _, test := range tests {
 		k := test.koanfFunc()
-		if test.shouldPanic {
-			require.Panics(t, func() {
+		if test.expectedPanic != "" {
+			require.PanicsWithValue(t, test.expectedPanic, func() {
 				getExecConfig(k)
 			})
 		} else {

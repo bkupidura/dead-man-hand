@@ -414,132 +414,13 @@ func TestMailPopulateConfig(t *testing.T) {
 		expectedConfig MailConfig
 	}{
 		{
-			inputExecute: &Execute{
-				mailConf: MailConfig{
-					Username: "",
-					Password: "password",
-				},
-			},
-			expectedError: fmt.Errorf("username and password must be set together"),
-			expectedConfig: MailConfig{
-				Username: "",
-				Password: "password",
-			},
+			inputExecute:   &Execute{mailConf: MailConfig{Username: "username", Password: "password", Server: ""}},
+			expectedError:  fmt.Errorf("server must be provided"),
+			expectedConfig: MailConfig{Username: "username", Password: "password"},
 		},
 		{
-			inputExecute: &Execute{
-				mailConf: MailConfig{
-					Username: "username",
-					Password: "",
-				},
-			},
-			expectedError: fmt.Errorf("username and password must be set together"),
-			expectedConfig: MailConfig{
-				Username: "username",
-				Password: "",
-			},
-		},
-		{
-			inputExecute: &Execute{
-				mailConf: MailConfig{
-					Username: "username",
-					Password: "password",
-					Server:   "",
-				},
-			},
-			expectedError: fmt.Errorf("server must be provided"),
-			expectedConfig: MailConfig{
-				Username: "username",
-				Password: "password",
-			},
-		},
-		{
-			inputExecute: &Execute{
-				mailConf: MailConfig{
-					Username: "username",
-					Password: "password",
-					Server:   "test",
-					From:     "",
-				},
-			},
-			expectedError: fmt.Errorf("from must be a valid address mail: no address"),
-			expectedConfig: MailConfig{
-				Username: "username",
-				Password: "password",
-				Server:   "test",
-				From:     "",
-			},
-		},
-		{
-			inputExecute: &Execute{
-				mailConf: MailConfig{
-					Username: "username",
-					Password: "password",
-					Server:   "test",
-					From:     "test",
-				},
-			},
-			expectedError: fmt.Errorf("from must be a valid address mail: missing '@' or angle-addr"),
-			expectedConfig: MailConfig{
-				Username: "username",
-				Password: "password",
-				Server:   "test",
-				From:     "test",
-			},
-		},
-		{
-			inputExecute: &Execute{
-				mailConf: MailConfig{
-					Username:  "username",
-					Password:  "password",
-					Server:    "test",
-					From:      "test@test.com",
-					TLSPolicy: "wrong",
-				},
-			},
-			expectedError: fmt.Errorf("tls_policy must be tls_mandatory, tls_opportunistic or no_tls"),
-			expectedConfig: MailConfig{
-				Username:  "username",
-				Password:  "password",
-				Server:    "test",
-				From:      "test@test.com",
-				TLSPolicy: "wrong",
-			},
-		},
-		{
-			inputExecute: &Execute{
-				mailConf: MailConfig{
-					Username: "username",
-					Password: "password",
-					Server:   "test",
-					From:     "test@test.com",
-				},
-			},
-			expectedConfig: MailConfig{
-				Username:  "username",
-				Password:  "password",
-				Server:    "test",
-				From:      "test@test.com",
-				TLSPolicy: "tls_mandatory",
-			},
-		},
-		{
-			inputExecute: &Execute{
-				mailConf: MailConfig{
-					Username:  "username",
-					Password:  "password",
-					Server:    "test",
-					From:      "test@test.com",
-					TLSPolicy: "no_tls",
-				},
-			},
-			expectedConfig: MailConfig{
-				Username:  "username",
-				Password:  "password",
-				Server:    "test",
-				From:      "test@test.com",
-				TLSPolicy: "no_tls",
-			},
+			inputExecute:   &Execute{mailConf: MailConfig{Username: "username", Password: "password", Server: "test", From: "test@test.com"}},
+			expectedConfig: MailConfig{Username: "username", Password: "password", Server: "test", From: "test@test.com", TLSPolicy: "tls_mandatory"},
 		},
 	}
 	for _, test := range tests {
@@ -547,5 +428,57 @@ func TestMailPopulateConfig(t *testing.T) {
 		err := plugin.populateConfig(test.inputExecute)
 		require.Equal(t, test.expectedError, err)
 		require.Equal(t, test.expectedConfig, plugin.config)
+	}
+}
+
+func TestMailConfigValidate(t *testing.T) {
+	tests := []struct {
+		inputConfig    MailConfig
+		expectedError  error
+		expectedConfig MailConfig
+	}{
+		{
+			inputConfig:    MailConfig{Username: "", Password: "password"},
+			expectedError:  fmt.Errorf("username and password must be set together"),
+			expectedConfig: MailConfig{Username: "", Password: "password"},
+		},
+		{
+			inputConfig:    MailConfig{Username: "username", Password: ""},
+			expectedError:  fmt.Errorf("username and password must be set together"),
+			expectedConfig: MailConfig{Username: "username", Password: ""},
+		},
+		{
+			inputConfig:    MailConfig{Username: "username", Password: "password", Server: ""},
+			expectedError:  fmt.Errorf("server must be provided"),
+			expectedConfig: MailConfig{Username: "username", Password: "password"},
+		},
+		{
+			inputConfig:    MailConfig{Username: "username", Password: "password", Server: "test", From: ""},
+			expectedError:  fmt.Errorf("from must be a valid address mail: no address"),
+			expectedConfig: MailConfig{Username: "username", Password: "password", Server: "test", From: ""},
+		},
+		{
+			inputConfig:    MailConfig{Username: "username", Password: "password", Server: "test", From: "test"},
+			expectedError:  fmt.Errorf("from must be a valid address mail: missing '@' or angle-addr"),
+			expectedConfig: MailConfig{Username: "username", Password: "password", Server: "test", From: "test"},
+		},
+		{
+			inputConfig:    MailConfig{Username: "username", Password: "password", Server: "test", From: "test@test.com", TLSPolicy: "wrong"},
+			expectedError:  fmt.Errorf("tls_policy must be tls_mandatory, tls_opportunistic or no_tls"),
+			expectedConfig: MailConfig{Username: "username", Password: "password", Server: "test", From: "test@test.com", TLSPolicy: "wrong"},
+		},
+		{
+			inputConfig:    MailConfig{Username: "username", Password: "password", Server: "test", From: "test@test.com"},
+			expectedConfig: MailConfig{Username: "username", Password: "password", Server: "test", From: "test@test.com", TLSPolicy: "tls_mandatory"},
+		},
+		{
+			inputConfig:    MailConfig{Username: "username", Password: "password", Server: "test", From: "test@test.com", TLSPolicy: "no_tls"},
+			expectedConfig: MailConfig{Username: "username", Password: "password", Server: "test", From: "test@test.com", TLSPolicy: "no_tls"},
+		},
+	}
+	for _, test := range tests {
+		err := test.inputConfig.Validate()
+		require.Equal(t, test.expectedError, err)
+		require.Equal(t, test.expectedConfig, test.inputConfig)
 	}
 }

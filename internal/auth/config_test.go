@@ -1,7 +1,10 @@
 package auth
 
 import (
+	"bytes"
 	"fmt"
+	"log"
+	"os"
 	"testing"
 
 	"dmh/internal/crypt"
@@ -18,9 +21,11 @@ func TestConfigValidate(t *testing.T) {
 	tests := []struct {
 		inputConfig   Config
 		expectedError string
+		expectedLog   string
 	}{
 		{
 			inputConfig: Config{},
+			expectedLog: "authentication is DISABLED, check https://github.com/bkupidura/dead-man-hand/wiki/Security#enable-authentication",
 		},
 		{
 			inputConfig: Config{
@@ -30,10 +35,11 @@ func TestConfigValidate(t *testing.T) {
 					},
 				},
 			},
+			expectedLog: "authentication is DISABLED, check https://github.com/bkupidura/dead-man-hand/wiki/Security#enable-authentication",
 		},
 		{
 			inputConfig:   Config{Enabled: true},
-			expectedError: "bearer: auth.bearer.token is not configured, generate token with dmh-cli auth generate-bearer",
+			expectedError: "bearer: auth.bearer.token is not configured, generate token with dmh-cli crypt generate-bearer",
 		},
 		{
 			inputConfig: Config{
@@ -72,12 +78,21 @@ func TestConfigValidate(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
+		logBuf := &bytes.Buffer{}
+		log.SetOutput(logBuf)
+		defer log.SetOutput(os.Stderr)
+
 		err := test.inputConfig.Validate()
 		if test.expectedError == "" {
 			require.Nil(t, err)
 		} else {
 			require.NotNil(t, err)
 			require.Equal(t, test.expectedError, err.Error())
+		}
+		if test.expectedLog == "" {
+			require.NotContains(t, logBuf.String(), "authentication is DISABLED")
+		} else {
+			require.Contains(t, logBuf.String(), test.expectedLog)
 		}
 	}
 }
@@ -89,7 +104,7 @@ func TestBearerValidate(t *testing.T) {
 	}{
 		{
 			inputConfig:   BearerConfig{},
-			expectedError: "auth.bearer.token is not configured, generate token with dmh-cli auth generate-bearer",
+			expectedError: "auth.bearer.token is not configured, generate token with dmh-cli crypt generate-bearer",
 		},
 		{
 			inputConfig: BearerConfig{
@@ -176,10 +191,12 @@ func TestSignedURLValidate(t *testing.T) {
 		expectedError  string
 		expectedSecret string
 		expectedTTL    int
+		expectedLog    string
 	}{
 		{
 			inputConfig: SignedURLConfig{},
 			expectedTTL: 24,
+			expectedLog: "auth.signed_url.secret is not configured, random secret was generated, check https://github.com/bkupidura/dead-man-hand/wiki/Security#pin-the-signed-url-secret",
 		},
 		{
 			inputConfig:    SignedURLConfig{Secret: "test-secret"},
@@ -208,7 +225,16 @@ func TestSignedURLValidate(t *testing.T) {
 			defer func() { newSignedURLSecret = crypt.NewSignedURLSecret }()
 		}
 
+		logBuf := &bytes.Buffer{}
+		log.SetOutput(logBuf)
+		defer log.SetOutput(os.Stderr)
+
 		err := test.inputConfig.Validate()
+		if test.expectedLog == "" {
+			require.NotContains(t, logBuf.String(), "random secret was generated")
+		} else {
+			require.Contains(t, logBuf.String(), test.expectedLog)
+		}
 		if test.expectedError != "" {
 			require.NotNil(t, err)
 			require.Contains(t, err.Error(), test.expectedError)

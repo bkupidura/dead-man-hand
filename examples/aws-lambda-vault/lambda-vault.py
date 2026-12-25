@@ -13,7 +13,7 @@ secrets_table = dynamodb_client.Table("vaultSecrets")
 # CONFIG mirrors DMH vault config.
 # process_unit is time unit used to decide when secret should be released (minute, hour).
 # auth mirrors DMH auth config - hash is hex encoded sha256 of token plaintext,
-# generated with dmh-cli auth generate-bearer.
+# generated with dmh-cli crypt generate-bearer.
 CONFIG = {
     "process_unit": "hour",
     "auth": {
