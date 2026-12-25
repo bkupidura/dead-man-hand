@@ -32,10 +32,11 @@ var (
 	getClient   = func(cmd *cli.Command) *http.Client {
 		return &http.Client{Timeout: httpClientTimeout}
 	}
-	newBearerToken  = crypt.NewBearerToken
-	newAge          = crypt.NewAge
-	newSignedSecret = crypt.NewSignedURLSecret
-	vaultRotateKey  = vault.RotateKey
+	newBearerToken     = crypt.NewBearerToken
+	newAge             = crypt.NewAge
+	newSignedSecret    = crypt.NewSignedURLSecret
+	vaultRotateKey     = vault.RotateKey
+	vaultDeleteSecrets = vault.DeleteSecrets
 )
 
 const defaultServerAddr = "http://127.0.0.1:8080"
@@ -205,6 +206,35 @@ func createCLI() *cli.Command {
 					},
 				},
 			},
+			{
+				Name:  "vault",
+				Usage: "Vault file maintenance",
+				Commands: []*cli.Command{
+					{
+						Name:  "delete-secret",
+						Usage: "Delete secrets from vault file, even when not released (vault must be stopped)",
+						Flags: []cli.Flag{
+							&cli.StringFlag{
+								Name:     "file",
+								Aliases:  []string{"f"},
+								Usage:    "Path to vault file (vault.file in config)",
+								Required: true,
+							},
+							&cli.StringFlag{
+								Name:     "client-uuid",
+								Usage:    "Client UUID owning secrets (remote_vault.client_uuid in DMH config)",
+								Required: true,
+							},
+							&cli.StringSliceFlag{
+								Name:     "uuid",
+								Usage:    "Secret UUID to delete (same as action UUID), can be repeated",
+								Required: true,
+							},
+						},
+						Action: deleteVaultSecrets,
+					},
+				},
+			},
 		},
 	}
 }
@@ -248,6 +278,16 @@ func rotateVaultKey(ctx context.Context, cmd *cli.Command) error {
 	fmt.Fprintln(cmd.Writer, "Vault key rotated successfully, set vault.key in config to the new key")
 	return nil
 }
+
+// deleteVaultSecrets removes secrets from vault file.
+func deleteVaultSecrets(ctx context.Context, cmd *cli.Command) error {
+	if err := vaultDeleteSecrets(cmd.String("file"), cmd.String("client-uuid"), cmd.StringSlice("uuid")); err != nil {
+		return err
+	}
+	fmt.Fprintln(cmd.Writer, "Vault secrets deleted successfully")
+	return nil
+}
+
 func main() {
 	os.Exit(run(os.Args, os.Stdout, os.Stderr))
 }

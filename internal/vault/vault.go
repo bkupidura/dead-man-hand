@@ -137,58 +137,30 @@ func RotateKey(savePath string, oldKey string, newKey string) error {
 		}
 	}
 
-	encoded, err := jsonMarshal(data)
-	if err != nil {
-		return fmt.Errorf("unable to encode vault: %w", err)
-	}
-	if err := atomicWrite(savePath, encoded, 0600); err != nil {
-		return fmt.Errorf("unable to save vault: %w", err)
-	}
-	return nil
+	return write(savePath, data)
 }
 
-// load reads vault file and validates that every secret can be decrypted with c.
-func load(savePath string, c crypt.AgeInterface) (map[string]*VaultData, error) {
-	f, err := os.Open(savePath)
+// DeleteSecrets removes secretUUIDs of clientUUID from vault file, regardless of release state.
+// Nothing is removed when any of the secrets is missing.
+// Vault using the file must be stopped, otherwise it will overwrite modified file.
+func DeleteSecrets(savePath string, clientUUID string, secretUUIDs []string) error {
+	data, err := read(savePath)
 	if err != nil {
-		return nil, fmt.Errorf("unable to open vault file %s: %w", savePath, err)
-	}
-	defer f.Close()
-
-	// Best-effort: chmod can fail on some volumes and must not stop startup.
-	if err := osChmod(savePath, 0600); err != nil {
-		log.Printf("unable to change vault file permissions to 600: %s", err)
+		return err
 	}
 
-	data := map[string]*VaultData{}
-	if err := json.NewDecoder(f).Decode(&data); err != nil {
-		return nil, err
+	clientData, ok := data[clientUUID]
+	if !ok {
+		return fmt.Errorf("client %s is missing", clientUUID)
+	}
+	for _, secretUUID := range secretUUIDs {
+		if _, ok := clientData.Secrets[secretUUID]; !ok {
+			return fmt.Errorf("secret %s/%s is missing", clientUUID, secretUUID)
+		}
+		delete(clientData.Secrets, secretUUID)
 	}
 
-	for clientUUID, clientData := range data {
-		if clientData == nil {
-			return nil, fmt.Errorf("vault.json contains a nil client entry for %s", clientUUID)
-		}
-		if clientData.LastSeen.After(time.Now()) {
-			return nil, fmt.Errorf("client %s has last_seen %s in the future", clientUUID, clientData.LastSeen)
-		}
-		if clientData.Secrets == nil {
-			return nil, fmt.Errorf("vault.json contains a nil secrets map for client %s", clientUUID)
-		}
-		for secretUUID, secret := range clientData.Secrets {
-			if secret == nil {
-				return nil, fmt.Errorf("vault.json contains a nil secret %s/%s", clientUUID, secretUUID)
-			}
-			if err := secret.Validate(); err != nil {
-				return nil, fmt.Errorf("secret %s/%s failed validation: %w", clientUUID, secretUUID, err)
-			}
-			if _, err := c.Decrypt(secret.Key); err != nil {
-				return nil, fmt.Errorf("secret %s/%s cannot be decrypted with the configured key: %w", clientUUID, secretUUID, err)
-			}
-		}
-	}
-
-	return data, nil
+	return write(savePath, data)
 }
 
 // UpdateLastSeen updates when clientUUID was last seen by vault.
@@ -327,11 +299,76 @@ func (v *Vault) ensureClientUUID(clientUUID string) {
 // save exits the process when this is not possible.
 // Caller must hold Vault lock.
 func (v *Vault) save() {
-	data, err := jsonMarshal(v.data)
+	if err := write(v.savePath, v.data); err != nil {
+		logFatalf("%s", err)
+	}
+}
+
+// load reads vault file and validates that every secret can be decrypted with c.
+func load(savePath string, c crypt.AgeInterface) (map[string]*VaultData, error) {
+	data, err := read(savePath)
 	if err != nil {
-		logFatalf("unable to encode state: %s", err)
+		return nil, err
 	}
-	if err := atomicWrite(v.savePath, data, 0600); err != nil {
-		logFatalf("unable to dump state: %s", err)
+	for clientUUID, clientData := range data {
+		for secretUUID, secret := range clientData.Secrets {
+			if _, err := c.Decrypt(secret.Key); err != nil {
+				return nil, fmt.Errorf("secret %s/%s cannot be decrypted with the configured key: %w", clientUUID, secretUUID, err)
+			}
+		}
 	}
+	return data, nil
+}
+
+// write encodes data and atomically saves it to vault file.
+func write(savePath string, data map[string]*VaultData) error {
+	encoded, err := jsonMarshal(data)
+	if err != nil {
+		return fmt.Errorf("unable to encode vault: %w", err)
+	}
+	if err := atomicWrite(savePath, encoded, 0600); err != nil {
+		return fmt.Errorf("unable to save vault: %w", err)
+	}
+	return nil
+}
+
+// read reads vault file and validates its structure, without decrypting secrets.
+func read(savePath string) (map[string]*VaultData, error) {
+	f, err := os.Open(savePath)
+	if err != nil {
+		return nil, fmt.Errorf("unable to open vault file %s: %w", savePath, err)
+	}
+	defer f.Close()
+
+	// Best-effort: chmod can fail on some volumes and must not stop startup.
+	if err := osChmod(savePath, 0600); err != nil {
+		log.Printf("unable to change vault file permissions to 600: %s", err)
+	}
+
+	data := map[string]*VaultData{}
+	if err := json.NewDecoder(f).Decode(&data); err != nil {
+		return nil, err
+	}
+
+	for clientUUID, clientData := range data {
+		if clientData == nil {
+			return nil, fmt.Errorf("vault.json contains a nil client entry for %s", clientUUID)
+		}
+		if clientData.LastSeen.After(time.Now()) {
+			return nil, fmt.Errorf("client %s has last_seen %s in the future", clientUUID, clientData.LastSeen)
+		}
+		if clientData.Secrets == nil {
+			return nil, fmt.Errorf("vault.json contains a nil secrets map for client %s", clientUUID)
+		}
+		for secretUUID, secret := range clientData.Secrets {
+			if secret == nil {
+				return nil, fmt.Errorf("vault.json contains a nil secret %s/%s", clientUUID, secretUUID)
+			}
+			if err := secret.Validate(); err != nil {
+				return nil, fmt.Errorf("secret %s/%s failed validation: %w", clientUUID, secretUUID, err)
+			}
+		}
+	}
+
+	return data, nil
 }

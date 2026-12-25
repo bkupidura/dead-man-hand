@@ -696,7 +696,7 @@ func TestCreateCLI(t *testing.T) {
 	for _, c := range cmd.Commands {
 		cmdNames = append(cmdNames, c.Name)
 	}
-	require.ElementsMatch(t, []string{"alive", "action", "crypt"}, cmdNames)
+	require.ElementsMatch(t, []string{"alive", "action", "crypt", "vault"}, cmdNames)
 }
 
 func TestRun(t *testing.T) {
@@ -1192,6 +1192,55 @@ func TestRotateVaultKey(t *testing.T) {
 		}
 
 		out, err := captureCLIOutput(t, append([]string{"dmh-cli", "crypt", "rotate-vault-key"}, test.inputArgs...)...)
+
+		require.Equal(t, test.expectedArgs, gotArgs)
+		if test.expectedError != "" {
+			require.EqualError(t, err, test.expectedError)
+		} else {
+			require.NoError(t, err)
+			require.Equal(t, test.expectedOutput, out)
+		}
+	}
+}
+
+func TestDeleteVaultSecrets(t *testing.T) {
+	tests := []struct {
+		inputArgs         []string
+		mockDeleteSecrets func(string, string, []string) error
+		expectedArgs      []any
+		expectedError     string
+		expectedOutput    string
+	}{
+		{
+			inputArgs:         []string{"--file", "vault.json", "--client-uuid", "client", "--uuid", "secret1"},
+			mockDeleteSecrets: func(string, string, []string) error { return nil },
+			expectedArgs:      []any{"vault.json", "client", []string{"secret1"}},
+			expectedOutput:    "Vault secrets deleted successfully\n",
+		},
+		{
+			inputArgs:         []string{"-f", "vault.json", "--client-uuid", "client", "--uuid", "secret1", "--uuid", "secret2"},
+			mockDeleteSecrets: func(string, string, []string) error { return nil },
+			expectedArgs:      []any{"vault.json", "client", []string{"secret1", "secret2"}},
+			expectedOutput:    "Vault secrets deleted successfully\n",
+		},
+		{
+			inputArgs:         []string{"--file", "vault.json", "--client-uuid", "client", "--uuid", "secret1"},
+			mockDeleteSecrets: func(string, string, []string) error { return fmt.Errorf("delete failure") },
+			expectedArgs:      []any{"vault.json", "client", []string{"secret1"}},
+			expectedError:     "delete failure",
+		},
+	}
+
+	for _, test := range tests {
+		var gotArgs []any
+		original := vaultDeleteSecrets
+		defer func() { vaultDeleteSecrets = original }()
+		vaultDeleteSecrets = func(path string, clientUUID string, secretUUIDs []string) error {
+			gotArgs = []any{path, clientUUID, secretUUIDs}
+			return test.mockDeleteSecrets(path, clientUUID, secretUUIDs)
+		}
+
+		out, err := captureCLIOutput(t, append([]string{"dmh-cli", "vault", "delete-secret"}, test.inputArgs...)...)
 
 		require.Equal(t, test.expectedArgs, gotArgs)
 		if test.expectedError != "" {
