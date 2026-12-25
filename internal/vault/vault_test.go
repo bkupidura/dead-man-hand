@@ -220,6 +220,7 @@ func TestRead(t *testing.T) {
 		mockOsChmod           func(string, os.FileMode) error
 		expectedData          map[string]*VaultData
 		expectedPerm          os.FileMode
+		expectedErrorIs       error
 		expectedErrorContains string
 	}{
 		{
@@ -243,6 +244,7 @@ func TestRead(t *testing.T) {
 		},
 		{
 			inputSavePath:         "missing_vault.json",
+			expectedErrorIs:       os.ErrNotExist,
 			expectedErrorContains: "unable to open vault file missing_vault.json",
 		},
 		{
@@ -288,6 +290,9 @@ func TestRead(t *testing.T) {
 		data, err := read(savePath)
 		if test.expectedErrorContains != "" {
 			require.ErrorContains(t, err, test.expectedErrorContains)
+			if test.expectedErrorIs != nil {
+				require.ErrorIs(t, err, test.expectedErrorIs)
+			}
 			require.Nil(t, data)
 			continue
 		}
@@ -1251,6 +1256,50 @@ func TestDeleteSecret(t *testing.T) {
 			require.NotContains(t, v.data, test.inputClientUUID)
 		} else {
 			require.Equal(t, test.expectedSecrets, v.data[test.inputClientUUID].Secrets)
+		}
+	}
+}
+
+func TestEnsureClientUUID(t *testing.T) {
+	lastSeen, err := time.Parse(time.RFC3339Nano, "2025-03-26T14:55:40.119447+01:00")
+	require.NoError(t, err)
+
+	tests := []struct {
+		inputClientUUID string
+		expectedSecrets map[string]*Secret
+		expectNewClient bool
+	}{
+		{
+			inputClientUUID: "testClientUUID",
+			expectedSecrets: map[string]*Secret{"testSecret1": {Key: "test", ProcessAfter: 10}},
+		},
+		{
+			inputClientUUID: "newClientUUID",
+			expectedSecrets: map[string]*Secret{},
+			expectNewClient: true,
+		},
+	}
+	for _, test := range tests {
+		existing := &VaultData{
+			LastSeen: lastSeen,
+			Secrets:  map[string]*Secret{"testSecret1": {Key: "test", ProcessAfter: 10}},
+		}
+		v := &Vault{data: map[string]*VaultData{"testClientUUID": existing}}
+
+		before := time.Now()
+		v.ensureClientUUID(test.inputClientUUID)
+
+		clientData, ok := v.data[test.inputClientUUID]
+		require.True(t, ok)
+		require.Equal(t, test.expectedSecrets, clientData.Secrets)
+		require.Same(t, existing, v.data["testClientUUID"])
+		require.True(t, lastSeen.Equal(existing.LastSeen))
+		if test.expectNewClient {
+			require.Len(t, v.data, 2)
+			require.False(t, clientData.LastSeen.Before(before))
+			require.False(t, clientData.LastSeen.After(time.Now()))
+		} else {
+			require.Len(t, v.data, 1)
 		}
 	}
 }
