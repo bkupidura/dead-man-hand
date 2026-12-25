@@ -155,74 +155,13 @@ func TestBulkSMSPopulateConfig(t *testing.T) {
 		expectedConfig BulkSMSConfig
 	}{
 		{
-			inputExecute: &Execute{
-				bulkSMSConf: BulkSMSConfig{
-					Token: BulkSMSToken{ID: "", Secret: "secret"},
-				},
-			},
-			expectedError: fmt.Errorf("config token id and secret must be provided"),
-			expectedConfig: BulkSMSConfig{
-				Token: BulkSMSToken{ID: "", Secret: "secret"},
-			},
+			inputExecute:   &Execute{bulkSMSConf: BulkSMSConfig{Token: BulkSMSToken{ID: "", Secret: "secret"}}},
+			expectedError:  fmt.Errorf("config token id and secret must be provided"),
+			expectedConfig: BulkSMSConfig{Token: BulkSMSToken{ID: "", Secret: "secret"}},
 		},
 		{
-			inputExecute: &Execute{
-				bulkSMSConf: BulkSMSConfig{
-					Token: BulkSMSToken{ID: "id", Secret: ""},
-				},
-			},
-			expectedError: fmt.Errorf("config token id and secret must be provided"),
-			expectedConfig: BulkSMSConfig{
-				Token: BulkSMSToken{ID: "id", Secret: ""},
-			},
-		},
-		{
-			inputExecute: &Execute{
-				bulkSMSConf: BulkSMSConfig{
-					Token:        BulkSMSToken{ID: "id", Secret: "secret"},
-					RoutingGroup: "test",
-				},
-			},
-			expectedError: fmt.Errorf("routing_group must be one of economy, standard or premium"),
-			expectedConfig: BulkSMSConfig{
-				Token:        BulkSMSToken{ID: "id", Secret: "secret"},
-				RoutingGroup: "TEST",
-			},
-		},
-		{
-			inputExecute: &Execute{
-				bulkSMSConf: BulkSMSConfig{
-					Token: BulkSMSToken{ID: "id", Secret: "secret"},
-				},
-			},
-			expectedConfig: BulkSMSConfig{
-				Token:        BulkSMSToken{ID: "id", Secret: "secret"},
-				RoutingGroup: "STANDARD",
-			},
-		},
-		{
-			inputExecute: &Execute{
-				bulkSMSConf: BulkSMSConfig{
-					Token:        BulkSMSToken{ID: "id", Secret: "secret"},
-					RoutingGroup: "premium",
-				},
-			},
-			expectedConfig: BulkSMSConfig{
-				Token:        BulkSMSToken{ID: "id", Secret: "secret"},
-				RoutingGroup: "PREMIUM",
-			},
-		},
-		{
-			inputExecute: &Execute{
-				bulkSMSConf: BulkSMSConfig{
-					Token:        BulkSMSToken{ID: "id", Secret: "secret"},
-					RoutingGroup: "Premium",
-				},
-			},
-			expectedConfig: BulkSMSConfig{
-				Token:        BulkSMSToken{ID: "id", Secret: "secret"},
-				RoutingGroup: "PREMIUM",
-			},
+			inputExecute:   &Execute{bulkSMSConf: BulkSMSConfig{Token: BulkSMSToken{ID: "id", Secret: "secret"}}},
+			expectedConfig: BulkSMSConfig{Token: BulkSMSToken{ID: "id", Secret: "secret"}, RoutingGroup: "STANDARD"},
 		},
 	}
 	for _, test := range tests {
@@ -230,5 +169,46 @@ func TestBulkSMSPopulateConfig(t *testing.T) {
 		err := plugin.populateConfig(test.inputExecute)
 		require.Equal(t, test.expectedError, err)
 		require.Equal(t, test.expectedConfig, plugin.config)
+	}
+}
+
+func TestBulkSMSConfigValidate(t *testing.T) {
+	tests := []struct {
+		inputConfig    BulkSMSConfig
+		expectedError  error
+		expectedConfig BulkSMSConfig
+	}{
+		{
+			inputConfig:    BulkSMSConfig{Token: BulkSMSToken{ID: "", Secret: "secret"}},
+			expectedError:  fmt.Errorf("config token id and secret must be provided"),
+			expectedConfig: BulkSMSConfig{Token: BulkSMSToken{ID: "", Secret: "secret"}},
+		},
+		{
+			inputConfig:    BulkSMSConfig{Token: BulkSMSToken{ID: "id", Secret: ""}},
+			expectedError:  fmt.Errorf("config token id and secret must be provided"),
+			expectedConfig: BulkSMSConfig{Token: BulkSMSToken{ID: "id", Secret: ""}},
+		},
+		{
+			inputConfig:    BulkSMSConfig{Token: BulkSMSToken{ID: "id", Secret: "secret"}, RoutingGroup: "test"},
+			expectedError:  fmt.Errorf("routing_group must be one of economy, standard or premium"),
+			expectedConfig: BulkSMSConfig{Token: BulkSMSToken{ID: "id", Secret: "secret"}, RoutingGroup: "TEST"},
+		},
+		{
+			inputConfig:    BulkSMSConfig{Token: BulkSMSToken{ID: "id", Secret: "secret"}},
+			expectedConfig: BulkSMSConfig{Token: BulkSMSToken{ID: "id", Secret: "secret"}, RoutingGroup: "STANDARD"},
+		},
+		{
+			inputConfig:    BulkSMSConfig{Token: BulkSMSToken{ID: "id", Secret: "secret"}, RoutingGroup: "premium"},
+			expectedConfig: BulkSMSConfig{Token: BulkSMSToken{ID: "id", Secret: "secret"}, RoutingGroup: "PREMIUM"},
+		},
+		{
+			inputConfig:    BulkSMSConfig{Token: BulkSMSToken{ID: "id", Secret: "secret"}, RoutingGroup: "Premium"},
+			expectedConfig: BulkSMSConfig{Token: BulkSMSToken{ID: "id", Secret: "secret"}, RoutingGroup: "PREMIUM"},
+		},
+	}
+	for _, test := range tests {
+		err := test.inputConfig.Validate()
+		require.Equal(t, test.expectedError, err)
+		require.Equal(t, test.expectedConfig, test.inputConfig)
 	}
 }
