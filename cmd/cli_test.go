@@ -1191,7 +1191,7 @@ func TestRotateVaultKey(t *testing.T) {
 			return test.mockRotateKey(path, oldKey, newKey)
 		}
 
-		out, err := captureCLIOutput(t, append([]string{"dmh-cli", "crypt", "rotate-vault-key"}, test.inputArgs...)...)
+		out, err := captureCLIOutput(t, append([]string{"dmh-cli", "vault", "rotate-key"}, test.inputArgs...)...)
 
 		require.Equal(t, test.expectedArgs, gotArgs)
 		if test.expectedError != "" {

@@ -179,8 +179,14 @@ func createCLI() *cli.Command {
 						Usage:  "Generate a new age key (for vault.key in config)",
 						Action: genAgeKey,
 					},
+				},
+			},
+			{
+				Name:  "vault",
+				Usage: "Vault file maintenance",
+				Commands: []*cli.Command{
 					{
-						Name:  "rotate-vault-key",
+						Name:  "rotate-key",
 						Usage: "Re-encrypt all vault secrets with a new key (vault must be stopped)",
 						Flags: []cli.Flag{
 							&cli.StringFlag{
@@ -204,12 +210,6 @@ func createCLI() *cli.Command {
 						},
 						Action: rotateVaultKey,
 					},
-				},
-			},
-			{
-				Name:  "vault",
-				Usage: "Vault file maintenance",
-				Commands: []*cli.Command{
 					{
 						Name:  "purge-secret",
 						Usage: "Purge secrets from vault file, even when not released (vault must be stopped)",
