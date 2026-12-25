@@ -32,11 +32,11 @@ var (
 	getClient   = func(cmd *cli.Command) *http.Client {
 		return &http.Client{Timeout: httpClientTimeout}
 	}
-	newBearerToken     = crypt.NewBearerToken
-	newAge             = crypt.NewAge
-	newSignedSecret    = crypt.NewSignedURLSecret
-	vaultRotateKey     = vault.RotateKey
-	vaultDeleteSecrets = vault.DeleteSecrets
+	newBearerToken    = crypt.NewBearerToken
+	newAge            = crypt.NewAge
+	newSignedSecret   = crypt.NewSignedURLSecret
+	vaultRotateKey    = vault.RotateKey
+	vaultPurgeSecrets = vault.PurgeSecrets
 )
 
 const defaultServerAddr = "http://127.0.0.1:8080"
@@ -211,8 +211,8 @@ func createCLI() *cli.Command {
 				Usage: "Vault file maintenance",
 				Commands: []*cli.Command{
 					{
-						Name:  "delete-secret",
-						Usage: "Delete secrets from vault file, even when not released (vault must be stopped)",
+						Name:  "purge-secret",
+						Usage: "Purge secrets from vault file, even when not released (vault must be stopped)",
 						Flags: []cli.Flag{
 							&cli.StringFlag{
 								Name:     "file",
@@ -227,11 +227,11 @@ func createCLI() *cli.Command {
 							},
 							&cli.StringSliceFlag{
 								Name:     "uuid",
-								Usage:    "Secret UUID to delete (same as action UUID), can be repeated",
+								Usage:    "Secret UUID to purge (same as action UUID), can be repeated",
 								Required: true,
 							},
 						},
-						Action: deleteVaultSecrets,
+						Action: purgeVaultSecrets,
 					},
 				},
 			},
@@ -279,12 +279,12 @@ func rotateVaultKey(ctx context.Context, cmd *cli.Command) error {
 	return nil
 }
 
-// deleteVaultSecrets removes secrets from vault file.
-func deleteVaultSecrets(ctx context.Context, cmd *cli.Command) error {
-	if err := vaultDeleteSecrets(cmd.String("file"), cmd.String("client-uuid"), cmd.StringSlice("uuid")); err != nil {
+// purgeVaultSecrets removes secrets from vault file.
+func purgeVaultSecrets(ctx context.Context, cmd *cli.Command) error {
+	if err := vaultPurgeSecrets(cmd.String("file"), cmd.String("client-uuid"), cmd.StringSlice("uuid")); err != nil {
 		return err
 	}
-	fmt.Fprintln(cmd.Writer, "Vault secrets deleted successfully")
+	fmt.Fprintln(cmd.Writer, "Vault secrets purged successfully")
 	return nil
 }
 

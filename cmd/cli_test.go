@@ -1203,44 +1203,44 @@ func TestRotateVaultKey(t *testing.T) {
 	}
 }
 
-func TestDeleteVaultSecrets(t *testing.T) {
+func TestPurgeVaultSecrets(t *testing.T) {
 	tests := []struct {
-		inputArgs         []string
-		mockDeleteSecrets func(string, string, []string) error
-		expectedArgs      []any
-		expectedError     string
-		expectedOutput    string
+		inputArgs        []string
+		mockPurgeSecrets func(string, string, []string) error
+		expectedArgs     []any
+		expectedError    string
+		expectedOutput   string
 	}{
 		{
-			inputArgs:         []string{"--file", "vault.json", "--client-uuid", "client", "--uuid", "secret1"},
-			mockDeleteSecrets: func(string, string, []string) error { return nil },
-			expectedArgs:      []any{"vault.json", "client", []string{"secret1"}},
-			expectedOutput:    "Vault secrets deleted successfully\n",
+			inputArgs:        []string{"--file", "vault.json", "--client-uuid", "client", "--uuid", "secret1"},
+			mockPurgeSecrets: func(string, string, []string) error { return nil },
+			expectedArgs:     []any{"vault.json", "client", []string{"secret1"}},
+			expectedOutput:   "Vault secrets purged successfully\n",
 		},
 		{
-			inputArgs:         []string{"-f", "vault.json", "--client-uuid", "client", "--uuid", "secret1", "--uuid", "secret2"},
-			mockDeleteSecrets: func(string, string, []string) error { return nil },
-			expectedArgs:      []any{"vault.json", "client", []string{"secret1", "secret2"}},
-			expectedOutput:    "Vault secrets deleted successfully\n",
+			inputArgs:        []string{"-f", "vault.json", "--client-uuid", "client", "--uuid", "secret1", "--uuid", "secret2"},
+			mockPurgeSecrets: func(string, string, []string) error { return nil },
+			expectedArgs:     []any{"vault.json", "client", []string{"secret1", "secret2"}},
+			expectedOutput:   "Vault secrets purged successfully\n",
 		},
 		{
-			inputArgs:         []string{"--file", "vault.json", "--client-uuid", "client", "--uuid", "secret1"},
-			mockDeleteSecrets: func(string, string, []string) error { return fmt.Errorf("delete failure") },
-			expectedArgs:      []any{"vault.json", "client", []string{"secret1"}},
-			expectedError:     "delete failure",
+			inputArgs:        []string{"--file", "vault.json", "--client-uuid", "client", "--uuid", "secret1"},
+			mockPurgeSecrets: func(string, string, []string) error { return fmt.Errorf("purge failure") },
+			expectedArgs:     []any{"vault.json", "client", []string{"secret1"}},
+			expectedError:    "purge failure",
 		},
 	}
 
 	for _, test := range tests {
 		var gotArgs []any
-		original := vaultDeleteSecrets
-		defer func() { vaultDeleteSecrets = original }()
-		vaultDeleteSecrets = func(path string, clientUUID string, secretUUIDs []string) error {
+		original := vaultPurgeSecrets
+		defer func() { vaultPurgeSecrets = original }()
+		vaultPurgeSecrets = func(path string, clientUUID string, secretUUIDs []string) error {
 			gotArgs = []any{path, clientUUID, secretUUIDs}
-			return test.mockDeleteSecrets(path, clientUUID, secretUUIDs)
+			return test.mockPurgeSecrets(path, clientUUID, secretUUIDs)
 		}
 
-		out, err := captureCLIOutput(t, append([]string{"dmh-cli", "vault", "delete-secret"}, test.inputArgs...)...)
+		out, err := captureCLIOutput(t, append([]string{"dmh-cli", "vault", "purge-secret"}, test.inputArgs...)...)
 
 		require.Equal(t, test.expectedArgs, gotArgs)
 		if test.expectedError != "" {

@@ -1469,8 +1469,8 @@ func TestRotateKey(t *testing.T) {
 	}
 }
 
-func TestDeleteSecrets(t *testing.T) {
-	vaultFile := "test_delete_vault.json"
+func TestPurgeSecrets(t *testing.T) {
+	vaultFile := "test_purge_vault.json"
 	lastSeen, err := time.Parse(time.RFC3339Nano, "2025-03-26T14:55:40.119447+01:00")
 	require.NoError(t, err)
 
@@ -1554,7 +1554,7 @@ func TestDeleteSecrets(t *testing.T) {
 		if test.inputSavePath != "" {
 			savePath = test.inputSavePath
 		}
-		err := DeleteSecrets(savePath, test.inputClientUUID, test.inputSecretUUIDs)
+		err := PurgeSecrets(savePath, test.inputClientUUID, test.inputSecretUUIDs)
 		atomicWrite = oldAtomicWrite
 		if test.expectedErrorContains != "" {
 			require.ErrorContains(t, err, test.expectedErrorContains)

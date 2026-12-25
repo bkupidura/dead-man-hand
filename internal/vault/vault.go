@@ -140,10 +140,10 @@ func RotateKey(savePath string, oldKey string, newKey string) error {
 	return write(savePath, data)
 }
 
-// DeleteSecrets removes secretUUIDs of clientUUID from vault file, regardless of release state.
+// PurgeSecrets removes secretUUIDs of clientUUID from vault file, regardless of release state.
 // Nothing is removed when any of the secrets is missing.
 // Vault using the file must be stopped, otherwise it will overwrite modified file.
-func DeleteSecrets(savePath string, clientUUID string, secretUUIDs []string) error {
+func PurgeSecrets(savePath string, clientUUID string, secretUUIDs []string) error {
 	data, err := read(savePath)
 	if err != nil {
 		return err
