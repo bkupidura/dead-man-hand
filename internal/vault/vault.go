@@ -157,6 +157,8 @@ func PurgeSecrets(savePath string, clientUUID string, secretUUIDs []string) erro
 		if _, ok := clientData.Secrets[secretUUID]; !ok {
 			return fmt.Errorf("secret %s/%s is missing", clientUUID, secretUUID)
 		}
+	}
+	for _, secretUUID := range secretUUIDs {
 		delete(clientData.Secrets, secretUUID)
 	}
 

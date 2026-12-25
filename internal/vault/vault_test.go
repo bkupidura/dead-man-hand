@@ -1515,6 +1515,14 @@ func TestPurgeSecrets(t *testing.T) {
 			},
 		},
 		{
+			inputClientUUID:  "testClientUUID",
+			inputSecretUUIDs: []string{"testSecret1", "testSecret1"},
+			expectedSecrets: map[string][]string{
+				"testClientUUID":  {"testSecret2", "testSecret3"},
+				"testClientUUID2": {"testSecret1"},
+			},
+		},
+		{
 			inputSavePath:         "missing_vault.json",
 			inputClientUUID:       "testClientUUID",
 			inputSecretUUIDs:      []string{"testSecret1"},
