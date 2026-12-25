@@ -287,6 +287,10 @@ func TestExecConfigValidate(t *testing.T) {
 			inputConfig:    ExecConfig{AllowedPaths: []string{"/usr/local/bin/script.sh"}, MaxTimeout: 600},
 			expectedConfig: ExecConfig{AllowedPaths: []string{"/usr/local/bin/script.sh"}, MaxTimeout: 600},
 		},
+		{
+			inputConfig:    ExecConfig{AllowedPaths: []string{"/usr/local/bin/script.sh"}, MaxTimeout: -1},
+			expectedConfig: ExecConfig{AllowedPaths: []string{"/usr/local/bin/script.sh"}, MaxTimeout: 300},
+		},
 	}
 	for _, test := range tests {
 		buf := &bytes.Buffer{}

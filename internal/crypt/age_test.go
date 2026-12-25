@@ -403,3 +403,28 @@ func TestSameKeys(t *testing.T) {
 	require.Equal(t, c1.GetPrivateKey(), c2.GetPrivateKey())
 	require.Equal(t, "AGE-SECRET-KEY-PQ-1TLVW9YR4P9PDN56CF3S6DS74GVSHP8972J5LD2SGTRCD2K8VYWDSN5GZC7", c1.GetPrivateKey())
 }
+
+func TestAgeKind(t *testing.T) {
+	hybrid, err := age.GenerateHybridIdentity()
+	require.NoError(t, err)
+	x25519, err := age.GenerateX25519Identity()
+	require.NoError(t, err)
+
+	tests := []struct {
+		inputIdentity age.Identity
+		expectedKind  string
+	}{
+		{
+			inputIdentity: hybrid,
+			expectedKind:  "mlkem768x25519",
+		},
+		{
+			inputIdentity: x25519,
+			expectedKind:  "X25519",
+		},
+	}
+	for _, test := range tests {
+		c := &Age{identity: test.inputIdentity}
+		require.Equal(t, test.expectedKind, c.Kind())
+	}
+}
