@@ -194,6 +194,17 @@ func TestExecuteExecPopulate(t *testing.T) {
 			inputAction:  &state.Action{Kind: "exec", Data: `{"path": "/usr/local/bin/script.sh", "args": ["--full"], "timeout": 30, "exit_code": [0], "output_regex": "^ok$"}`},
 			expectedPath: "/usr/local/bin/script.sh",
 		},
+		{
+			inputPlugin:   &ExecuteExec{config: ExecConfig{AllowedPaths: []string{"/usr/local/bin/script.sh"}, MaxTimeout: 300, DenyInheritEnv: true}},
+			inputAction:   &state.Action{Kind: "exec", Data: `{"path": "/usr/local/bin/script.sh", "inherit_env": true, "timeout": 30, "exit_code": [0]}`},
+			expectedError: "inherit_env is not permitted by execute.plugin.exec config",
+			expectedPath:  "/usr/local/bin/script.sh",
+		},
+		{
+			inputPlugin:  &ExecuteExec{config: ExecConfig{AllowedPaths: []string{"/usr/local/bin/script.sh"}, MaxTimeout: 300}},
+			inputAction:  &state.Action{Kind: "exec", Data: `{"path": "/usr/local/bin/script.sh", "inherit_env": true, "timeout": 30, "exit_code": [0]}`},
+			expectedPath: "/usr/local/bin/script.sh",
+		},
 	}
 	for _, test := range tests {
 		plugin := test.inputPlugin

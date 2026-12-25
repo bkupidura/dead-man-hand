@@ -919,6 +919,21 @@ func TestGetExecConfig(t *testing.T) {
                                 execute:
                                   plugin:
                                     exec:
+                                      deny_inherit_env: true
+                                `)
+				k := koanf.New(".")
+				err := k.Load(rawbytes.Provider(b), yaml.Parser())
+				require.Nil(t, err)
+				return k
+			},
+			expectedConfig: execute.ExecConfig{MaxTimeout: 300, DenyInheritEnv: true},
+		},
+		{
+			koanfFunc: func() *koanf.Koanf {
+				b := []byte(`
+                                execute:
+                                  plugin:
+                                    exec:
                                       allowed_paths:
                                         - relative/path.sh
                                 `)
