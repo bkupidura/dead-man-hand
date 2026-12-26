@@ -34,11 +34,13 @@ var (
 // what's denied; a non-empty AllowedPaths restricts to just that list, minus DeniedPaths
 // (deny wins on conflict). Both lists empty allows everything.
 // DenyInheritEnv rejects actions which pass DMH's own environment to the process.
+// DenyEnv rejects actions which set their own environment variables.
 type ExecConfig struct {
 	AllowedPaths   []string `koanf:"allowed_paths"`
 	DeniedPaths    []string `koanf:"denied_paths"`
 	MaxTimeout     int      `koanf:"max_timeout"` // seconds, defaults to defaultMaxExecTimeoutSeconds
 	DenyInheritEnv bool     `koanf:"deny_inherit_env"`
+	DenyEnv        bool     `koanf:"deny_env"`
 }
 
 // Validate checks ExecConfig fields.
@@ -157,6 +159,9 @@ func (d *ExecuteExec) populate(a *state.Action) error {
 	}
 	if d.InheritEnv && d.config.DenyInheritEnv {
 		return fmt.Errorf("inherit_env is not permitted by execute.plugin.exec config")
+	}
+	if len(d.Env) > 0 && d.config.DenyEnv {
+		return fmt.Errorf("env is not permitted by execute.plugin.exec config")
 	}
 	if d.Timeout <= 0 {
 		return fmt.Errorf("timeout must be provided")
