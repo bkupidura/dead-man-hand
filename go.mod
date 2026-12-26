@@ -1,6 +1,6 @@
 module dmh
 
-go 1.26.10
+go 1.26.12
 
 require (
 	filippo.io/age v1.4.0
@@ -16,12 +16,12 @@ require (
 	github.com/knadh/koanf/v2 v2.4.1
 	github.com/prometheus/client_golang v1.25.0
 	github.com/stretchr/testify v1.12.1
-	github.com/urfave/cli/v3 v3.15.2
+	github.com/urfave/cli/v3 v3.16.3
 	github.com/wneessen/go-mail v0.8.2
 	gopkg.in/yaml.v3 v3.0.1
 )
 
-require github.com/pandatix/go-abnf v0.5.5 // indirect
+require github.com/pandatix/go-abnf v0.6.0 // indirect
 
 require (
 	filippo.io/hpke v0.4.0 // indirect
@@ -29,14 +29,14 @@ require (
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
-	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
+	github.com/go-viper/mapstructure/v2 v2.6.0 // indirect
 	github.com/google/renameio/v2 v2.0.2
 	github.com/knadh/koanf/maps v0.1.3 // indirect
 	github.com/mitchellh/copystructure v1.2.0 // indirect
 	github.com/mitchellh/reflectwalk v1.0.2 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/prometheus/client_model v0.6.3 // indirect
-	github.com/prometheus/common v0.74.0 // indirect
+	github.com/prometheus/common v0.75.0 // indirect
 	github.com/prometheus/procfs v0.23.0 // indirect
 	github.com/stretchr/objx v0.9.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
