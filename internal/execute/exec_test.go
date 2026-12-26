@@ -205,6 +205,22 @@ func TestExecuteExecPopulate(t *testing.T) {
 			inputAction:  &state.Action{Kind: "exec", Data: `{"path": "/usr/local/bin/script.sh", "inherit_env": true, "timeout": 30, "exit_code": [0]}`},
 			expectedPath: "/usr/local/bin/script.sh",
 		},
+		{
+			inputPlugin:   &ExecuteExec{config: ExecConfig{AllowedPaths: []string{"/usr/local/bin/script.sh"}, MaxTimeout: 300, DenyEnv: true}},
+			inputAction:   &state.Action{Kind: "exec", Data: `{"path": "/usr/local/bin/script.sh", "env": {"BASH_ENV": "/tmp/x"}, "timeout": 30, "exit_code": [0]}`},
+			expectedError: "env is not permitted by execute.plugin.exec config",
+			expectedPath:  "/usr/local/bin/script.sh",
+		},
+		{
+			inputPlugin:  &ExecuteExec{config: ExecConfig{AllowedPaths: []string{"/usr/local/bin/script.sh"}, MaxTimeout: 300, DenyEnv: true}},
+			inputAction:  &state.Action{Kind: "exec", Data: `{"path": "/usr/local/bin/script.sh", "timeout": 30, "exit_code": [0]}`},
+			expectedPath: "/usr/local/bin/script.sh",
+		},
+		{
+			inputPlugin:  &ExecuteExec{config: ExecConfig{AllowedPaths: []string{"/usr/local/bin/script.sh"}, MaxTimeout: 300}},
+			inputAction:  &state.Action{Kind: "exec", Data: `{"path": "/usr/local/bin/script.sh", "env": {"BASH_ENV": "/tmp/x"}, "timeout": 30, "exit_code": [0]}`},
+			expectedPath: "/usr/local/bin/script.sh",
+		},
 	}
 	for _, test := range tests {
 		plugin := test.inputPlugin
